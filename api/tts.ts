@@ -22,10 +22,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     {
       accessCode: process.env.ACCESS_CODE ?? '',
       // Одна озвучка на предложение, поэтому лимит больше.
-      limit: (Number(process.env.DAILY_LIMIT) || 100) * 8,
+      limit: (Number(process.env.DAILY_LIMIT) || 100) * 12,
       counter,
       configured: !!key,
-      synth: (text, signal) => synthesize(key, voice, text, signal),
+      synth: (text, signal, lang) => synthesize(key, voice, text, signal, lang),
     },
   )
   res.setHeader('Cache-Control', 'no-store')

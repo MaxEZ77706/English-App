@@ -17,13 +17,21 @@ export async function createSttToken(apiKey: string): Promise<string> {
 }
 
 // Одно предложение учителя в mp3.
-export async function synthesize(apiKey: string, voiceId: string, text: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+export async function synthesize(
+  apiKey: string,
+  voiceId: string,
+  text: string,
+  signal?: AbortSignal,
+  lang?: 'ru' | 'en',
+): Promise<ArrayBuffer> {
   const res = await fetch(`${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream?output_format=mp3_44100_64`, {
     method: 'POST',
     headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
     body: JSON.stringify({
       text,
       model_id: 'eleven_flash_v2_5',
+      // Принудительный язык: иначе русское может прозвучать с английским акцентом.
+      ...(lang ? { language_code: lang } : {}),
       voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.9 },
     }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),

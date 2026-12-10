@@ -40,7 +40,7 @@ describe('handleTts', () => {
     const r = await handleTts({ code: 'secret', body: { text: ' Hello! ' } }, { ...base(), configured: true, synth })
     expect(r.status).toBe(200)
     expect(r.audio).toBe(audio)
-    expect(synth).toHaveBeenCalledWith('Hello!', undefined)
+    expect(synth).toHaveBeenCalledWith('Hello!', undefined, undefined)
   })
   it('rejects empty or too long text', async () => {
     for (const text of ['', ' ', 'a'.repeat(401), 5]) {
@@ -74,5 +74,25 @@ describe('ElevenLabs calls', () => {
     expect(JSON.parse(init.body as string)).toMatchObject({ text: 'Привет! Hello.', model_id: 'eleven_flash_v2_5' })
     vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 401 })))
     await expect(synthesize('KEY', 'v', 'hi')).rejects.toThrow()
+  })
+})
+
+describe('language enforcement', () => {
+  it('passes the segment language to ElevenLabs and ignores unknown values', async () => {
+    const calls: unknown[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_u: string, init: RequestInit) => {
+      calls.push(JSON.parse(init.body as string))
+      return new Response(new Uint8Array([1]))
+    }))
+    await synthesize('KEY', 'v', 'Привет', undefined, 'ru')
+    await synthesize('KEY', 'v', 'Hello')
+    expect(calls[0]).toMatchObject({ language_code: 'ru' })
+    expect(calls[1]).not.toHaveProperty('language_code')
+    vi.unstubAllGlobals()
+
+    const synth = vi.fn(async () => new ArrayBuffer(1))
+    await handleTts({ code: 'secret', body: { text: 'Привет', lang: 'ru' } }, { ...base(), configured: true, synth })
+    await handleTts({ code: 'secret', body: { text: 'Hi', lang: 'fr' } }, { ...base(), configured: true, synth })
+    expect(synth.mock.calls.map((c) => (c as unknown[])[2])).toEqual(['ru', undefined])
   })
 })

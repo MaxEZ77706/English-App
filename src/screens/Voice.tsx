@@ -44,7 +44,7 @@ export type VoiceDeps = {
   openScribe(token: string, h: ScribeHandlers): Scribe
   createPlayer(
     ctx: AudioContext,
-    fetchAudio: (t: string, s: AbortSignal) => Promise<ArrayBuffer>,
+    fetchAudio: (t: string, s: AbortSignal, lang: 'ru' | 'en') => Promise<ArrayBuffer>,
     onError: (e: unknown) => void,
   ): Player
   getSttToken(code: string): Promise<string>
@@ -323,7 +323,7 @@ export default function Voice({
     })
     mic.onChunk((pcm) => scribeRef.current?.send(pcm))
     // Одна неудачная фраза не прерывает урок: текст и так на экране. Останавливаемся только на серьёзном.
-    playerRef.current = deps.createPlayer(ctx, (t, s) => fetchTts(code, t, s), (e) => {
+    playerRef.current = deps.createPlayer(ctx, (t, s, lang) => fetchTts(code, t, s, lang), (e) => {
       if (!stale() && e instanceof Error && FATAL.has(e.message)) fail(e)
     })
 

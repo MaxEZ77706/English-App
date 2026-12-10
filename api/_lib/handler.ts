@@ -183,7 +183,7 @@ export async function handleSttToken(req: { code: string | undefined }, deps: St
 
 export type TtsDeps = BaseDeps & {
   configured: boolean
-  synth: (text: string, signal?: AbortSignal) => Promise<ArrayBuffer>
+  synth: (text: string, signal?: AbortSignal, lang?: 'ru' | 'en') => Promise<ArrayBuffer>
 }
 export type TtsResult = Result & { audio?: ArrayBuffer }
 
@@ -194,12 +194,14 @@ export async function handleTts(
   const denied = gate(req.code, deps)
   if (denied) return denied
   if (!deps.configured) return voiceOff
-  const text = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>).text : undefined
+  const b = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {}
+  const text = b.text
+  const lang = b.lang === 'ru' || b.lang === 'en' ? b.lang : undefined
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_CHARS) return bad
   const over = takeQuota('tts', req.code, deps)
   if (over) return over
   try {
-    return { status: 200, json: null, audio: await deps.synth(text.trim(), req.signal) }
+    return { status: 200, json: null, audio: await deps.synth(text.trim(), req.signal, lang) }
   } catch {
     return { status: 502, json: { error: 'upstream' } }
   }

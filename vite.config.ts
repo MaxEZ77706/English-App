@@ -78,7 +78,7 @@ function devApi(env: Record<string, string>): Plugin {
         const b = base(counters.tts)
         const out = await handleTts(
           { code, body, signal: ctrl.signal },
-          { ...b, limit: b.limit * 8, configured: !!elKey, synth: (text, signal) => synthesize(elKey, voice, text, signal) },
+          { ...b, limit: b.limit * 12, configured: !!elKey, synth: (text, signal, lang) => synthesize(elKey, voice, text, signal, lang) },
         )
         if (!out.audio) return sendJson(res, out.status, out.json)
         res.statusCode = 200
