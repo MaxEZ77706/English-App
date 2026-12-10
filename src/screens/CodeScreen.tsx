@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function CodeScreen({ onDone }: { onDone: (code: string) => void }) {
+export default function CodeScreen({ onDone, notice }: { onDone: (code: string) => void; notice?: string }) {
   const [code, setCode] = useState('')
   const trimmed = code.trim()
   return (
@@ -12,6 +12,11 @@ export default function CodeScreen({ onDone }: { onDone: (code: string) => void 
       }}
     >
       <h1>Код доступа</h1>
+      {notice && (
+        <p className="error" role="alert">
+          {notice}
+        </p>
+      )}
       <p className="hint">Код вам дал тот, кто настроил это приложение.</p>
       <div>
         <label className="field" htmlFor="code">Введите код</label>

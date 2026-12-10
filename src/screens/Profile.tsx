@@ -23,7 +23,13 @@ export default function Profile({ profile, onSave, onChangeCode }: Props) {
       />
       <div className="screen stack" style={{ paddingTop: 0 }}>
         {saved && <p role="status">Сохранено.</p>}
-        <button className="btn secondary" type="button" onClick={onChangeCode}>
+        <button
+          className="btn secondary"
+          type="button"
+          onClick={() => {
+            if (confirm('Сменить код доступа? Потребуется ввести код заново.')) onChangeCode()
+          }}
+        >
           Сменить код доступа
         </button>
       </div>

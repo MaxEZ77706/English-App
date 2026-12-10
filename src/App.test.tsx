@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -47,8 +47,34 @@ test('flow: code -> onboarding -> tabs', () => {
   expect(el.textContent).toContain('Здравствуйте! Напишите')
 
   click([...el.querySelectorAll('.tab')].find((b) => b.textContent === 'Профиль')!)
-  click([...el.querySelectorAll('button')].find((b) => b.textContent === 'Сменить код доступа')!)
+  const change = () => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Сменить код доступа')!
+  const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  click(change())
+  expect(el.textContent).not.toContain('Введите код')
+  expect(localStorage.getItem('code')).toBe('"secret"')
+  click(change())
+  expect(confirmSpy).toHaveBeenLastCalledWith('Сменить код доступа? Потребуется ввести код заново.')
   expect(el.textContent).toContain('Код доступа')
+  expect(el.querySelector('[role=alert]')).toBeNull() // выбор пользователя — без сообщения об ошибке
+  confirmSpy.mockRestore()
+})
+
+test('401 from server returns to code screen with an explanation', async () => {
+  localStorage.setItem('code', '"wrong"')
+  localStorage.setItem('profile', JSON.stringify({ age: 62, level: 'A2' }))
+  localStorage.setItem('seeded', 'true')
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({}) }))
+  const el = mount()
+  const ta = el.querySelector('textarea')!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(ta, 'Hello')
+    ta.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  click(el.querySelector('.composer button[type=submit]')!)
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  expect(el.querySelector('[role=alert]')?.textContent).toBe('Код не подошёл. Проверьте код и введите ещё раз.')
+  expect(localStorage.getItem('code')).toBeNull()
+  vi.unstubAllGlobals()
 })
 
 test('corrupt storage -> fresh user', () => {

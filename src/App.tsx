@@ -19,16 +19,22 @@ export default function App() {
   const [profile, setProfile] = useState<ProfileData | null>(loadProfile)
   const [tab, setTab] = useState<Tab>('chat')
 
-  const dropCode = () => {
+  const [notice, setNotice] = useState<string | undefined>()
+
+  // badCode=true — сервер отклонил код (401): объясняем, что случилось.
+  const dropCode = (badCode = false) => {
     clearCode()
+    setNotice(badCode ? 'Код не подошёл. Проверьте код и введите ещё раз.' : undefined)
     setCode(null)
   }
 
   if (!code) {
     return (
       <CodeScreen
+        notice={notice}
         onDone={(c) => {
           saveCode(c)
+          setNotice(undefined)
           setCode(c)
         }}
       />
@@ -50,7 +56,7 @@ export default function App() {
   return (
     <div className="with-tabs">
       <div hidden={tab !== 'chat'}>
-        <Chat profile={profile} code={code} onBadCode={dropCode} active={tab === 'chat'} />
+        <Chat profile={profile} code={code} onBadCode={() => dropCode(true)} active={tab === 'chat'} />
       </div>
       <div hidden={tab !== 'dict'}>
         <Dictionary profile={profile} active={tab === 'dict'} />
@@ -62,7 +68,7 @@ export default function App() {
             saveProfile(p)
             setProfile(p)
           }}
-          onChangeCode={dropCode}
+          onChangeCode={() => dropCode()}
         />
       </div>
       <nav className="tabbar" aria-label="Разделы">
