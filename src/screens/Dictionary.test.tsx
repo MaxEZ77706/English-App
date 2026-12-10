@@ -58,6 +58,7 @@ test('add form validates and dedupes', () => {
   type(el.querySelector('input[aria-label="По-русски"]')!, 'дом')
   click(el.querySelector('.add-form button[type=submit]')!)
   expect(loadWords().length).toBe(before)
+  expect(el.textContent).toContain('Такое слово уже есть')
   type(el.querySelector('input[aria-label="По-английски"]')!, 'cat')
   type(el.querySelector('input[aria-label="По-русски"]')!, 'кошка')
   click(el.querySelector('.add-form button[type=submit]')!)
@@ -88,6 +89,7 @@ test('review flow updates boxes and shows summary', () => {
   click(btn(el, 'Повторить'))
   expect(el.textContent).toContain('1 из 2')
   expect(el.textContent).not.toContain('яблоко')
+  const first = el.querySelector('.flash-word')!.textContent!.includes('apple') ? 'apple' : 'bread'
   click(btn(el, 'Показать перевод'))
   click(btn(el, 'Помню'))
   expect(el.textContent).toContain('2 из 2')
@@ -95,8 +97,15 @@ test('review flow updates boxes and shows summary', () => {
   click(btn(el, 'Не помню'))
   expect(el.textContent).toContain('Помню: 1, повторить ещё: 1')
   const ws = loadWords()
-  const boxes = ws.filter((w) => w.id !== 'c').map((w) => w.box).sort()
-  expect(boxes).toEqual([1, 3].sort())
+  const box = (w: string) => ws.find((x) => x.word === w)!.box
+  // remembered word: box+1; forgotten word: back to 1
+  if (first === 'apple') {
+    expect(box('apple')).toBe(3)
+    expect(box('bread')).toBe(1)
+  } else {
+    expect(box('bread')).toBe(4)
+    expect(box('apple')).toBe(1)
+  }
   click(btn(el, 'Готово'))
   expect(el.textContent).toContain('Словарь')
 })
@@ -114,4 +123,13 @@ test('nothing due: button disabled with hint', () => {
   const { el } = mount()
   expect((btn(el, 'Повторить') as HTMLButtonElement).disabled).toBe(true)
   expect(el.textContent).toContain('На сегодня всё повторено')
+})
+
+test('level button reports added count', () => {
+  const { el } = mount()
+  click(btn(el, 'Добавить слова уровня'))
+  expect(el.textContent).toContain('Все слова уже в словаре')
+  saveWords(loadWords().slice(5))
+  click(btn(el, 'Добавить слова уровня'))
+  expect(el.textContent).toContain('Добавлено: 5')
 })

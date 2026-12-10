@@ -35,6 +35,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
   const [en, setEn] = useState('')
   const [ru, setRu] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [session, setSession] = useState<Session | null>(null)
 
   useEffect(() => {
@@ -53,6 +54,11 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
       setFormError('Заполните оба поля: английское слово и перевод.')
       return
     }
+    const key = en.trim().toLowerCase()
+    if (loadWords().some((w) => w.word.toLowerCase() === key)) {
+      setFormError('Такое слово уже есть')
+      return
+    }
     setFormError(null)
     setWords(addWord(en, ru.trim()))
     setEn('')
@@ -67,8 +73,12 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
   }
 
   function addLevel() {
+    const before = loadWords().length
     for (const w of LEVEL_WORDS[profile.level]) addWord(w.word, w.translation)
-    setWords(loadWords())
+    const next = loadWords()
+    setWords(next)
+    const n = next.length - before
+    setNotice(n > 0 ? `Добавлено: ${n}` : 'Все слова уже в словаре')
   }
 
   function startReview() {
@@ -78,10 +88,14 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
   function answer(ok: boolean) {
     if (!session) return
     const card = session.queue[session.index]
-    const updated = review(card, ok, Date.now())
-    const next = loadWords().map((w) => (w.id === updated.id ? updated : w))
-    saveWords(next)
-    setWords(next)
+    const stored = loadWords()
+    const current = stored.find((w) => w.id === card.id)
+    if (current) {
+      const updated = review(current, ok, Date.now())
+      const next = stored.map((w) => (w.id === updated.id ? updated : w))
+      saveWords(next)
+      setWords(next)
+    }
     setSession({
       ...session,
       index: session.index + 1,
@@ -208,6 +222,11 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
       <button type="button" className="btn secondary" onClick={addLevel}>
         Добавить слова уровня {profile.level}
       </button>
+      {notice && (
+        <p className="hint" role="status">
+          {notice}
+        </p>
+      )}
     </div>
   )
 }

@@ -83,7 +83,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 }
 .radio:has(input:checked) { border-color: var(--accent); background: #e6f1f1; }
 .radio input { width: 24px; height: 24px; accent-color: var(--accent); flex: none; }
-.radio small { color: var(--muted); margin-left: auto; font-size: 0.9rem; }
+.radio small { color: var(--muted); margin-left: auto; font-size: 1rem; }
 
 .with-tabs { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 
@@ -124,9 +124,9 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .msg.bot .bubble { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
 .speak { margin-left: 8px; min-width: 48px; min-height: 48px; font-size: 1.2rem; vertical-align: middle; background: none; border: 0; cursor: pointer; }
 .correction { margin-top: 8px; padding: 10px 14px; background: #eef5ee; border-left: 4px solid #5f8f6b; border-radius: 8px; }
-.correction-label { font-size: 0.9rem; font-weight: 600; color: #2f5d3a; }
+.correction-label { font-size: 1rem; font-weight: 600; color: #2f5d3a; }
 .correction-fixed { font-weight: 600; margin: 2px 0; }
-.correction-why { font-size: 0.9rem; color: var(--muted); }
+.correction-why { font-size: 1rem; color: var(--muted); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .chip { min-height: 48px; padding: 6px 14px; font: inherit; font-size: 1rem; color: var(--accent); background: #e6f1f1; border: 2px solid var(--accent); border-radius: 24px; cursor: pointer; display: inline-flex; align-items: center; }
 .chip.done { color: var(--muted); background: transparent; border-color: var(--border); cursor: default; }
@@ -151,7 +151,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .word-main { flex: 1; min-width: 0; }
 .word-en { font-weight: 600; overflow-wrap: anywhere; }
 .word-ru { overflow-wrap: anywhere; }
-.word-box { font-size: 0.9rem; color: var(--muted); }
+.word-box { font-size: 1rem; color: var(--muted); }
 .word-row .speak { margin-left: 0; }
 .del { flex: none; min-width: 48px; min-height: 48px; font-size: 1.1rem; color: var(--danger); background: none; border: 0; cursor: pointer; }
 .dict-done { margin-top: 8px; }

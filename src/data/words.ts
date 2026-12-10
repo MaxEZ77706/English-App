@@ -34,7 +34,7 @@ export const LEVEL_WORDS: Record<Level, Entry[]> = {
     { word: 'read', translation: 'читать' },
     { word: 'write', translation: 'писать' },
     { word: 'like', translation: 'нравиться, любить' },
-    { word: 'have', translation: 'иметь, у меня есть' },
+    { word: 'have', translation: 'иметь' },
     { word: 'want', translation: 'хотеть' },
     { word: 'help', translation: 'помогать; помощь' },
     { word: 'please', translation: 'пожалуйста' },
