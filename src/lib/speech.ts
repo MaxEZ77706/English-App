@@ -81,6 +81,7 @@ export function isIOS(): boolean {
 export function listenPhrase(
   handlers: { onInterim: (text: string) => void; onEnd: (text: string, error?: string) => void },
   lang = 'en-US',
+  maxMs = 20_000,
 ): { stop(): void } {
   const Ctor = recCtor()
   if (!Ctor) {
@@ -90,6 +91,16 @@ export function listenPhrase(
   let finalText = ''
   let error: string | undefined
   let ended = false
+  let soft: ReturnType<typeof setTimeout> | undefined
+  let hard: ReturnType<typeof setTimeout> | undefined
+  const finish = () => {
+    if (ended) return
+    ended = true
+    clearTimeout(soft)
+    clearTimeout(hard)
+    // no-speech/aborted — просто тишина; остальные коды — настоящая ошибка.
+    handlers.onEnd(finalText.trim(), error === 'no-speech' || error === 'aborted' ? undefined : error)
+  }
   const r = new Ctor()
   r.lang = lang
   r.interimResults = true
@@ -104,27 +115,35 @@ export function listenPhrase(
       if (res.isFinal) fin += t
       else interim += t
     }
-    finalText = fin
+    finalText = fin || interim
     handlers.onInterim((fin + interim).trim())
   }
   r.onerror = (e) => {
     error = e.error || 'speech_error'
   }
-  r.onend = () => {
-    if (ended) return
-    ended = true
-    handlers.onEnd(finalText.trim(), error === 'no-speech' || error === 'aborted' ? undefined : error)
-  }
+  r.onend = finish
   try {
     r.start()
   } catch {
     ended = true
-    handlers.onEnd('', 'speech_error')
+    setTimeout(() => handlers.onEnd('', 'speech_error'), 0)
+    return { stop() {} }
   }
+  // Страховка: распознавание на Android иногда не заканчивается само.
+  soft = setTimeout(() => {
+    try {
+      r.stop?.()
+    } catch {
+      /* ignore */
+    }
+  }, maxMs)
+  hard = setTimeout(finish, maxMs + 3000)
   return {
     stop() {
       if (ended) return
       ended = true
+      clearTimeout(soft)
+      clearTimeout(hard)
       try {
         ;(r.abort ?? r.stop)?.call(r)
       } catch {
@@ -153,17 +172,22 @@ export type Speaker = {
 }
 
 // Очередь фраз: следующая начинается сразу после предыдущей.
+// Chrome иногда не присылает onend, поэтому «всё сказано» проверяется и по synth.speaking, и по таймеру.
 export function createSpeaker(rate = 0.9): Speaker {
   const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null
+  const live = new Set<SpeechSynthesisUtterance>() // держим ссылки, иначе Chrome теряет onend
   let pending = 0
   let epoch = 0
+  let deadline = 0
   let done: (() => void) | null = null
+  let watch: ReturnType<typeof setInterval> | undefined
   const settle = () => {
-    if (pending === 0 && done) {
-      const cb = done
-      done = null
-      cb()
-    }
+    if (pending > 0 || !done) return
+    clearInterval(watch)
+    watch = undefined
+    const cb = done
+    done = null
+    cb()
   }
   return {
     say(text) {
@@ -175,7 +199,10 @@ export function createSpeaker(rate = 0.9): Speaker {
       const voice = englishVoice()
       if (voice) u.voice = voice
       pending++
+      deadline = Math.max(deadline, Date.now()) + text.length * 120 + 3000
+      live.add(u)
       const finish = () => {
+        live.delete(u)
         if (my !== epoch) return
         pending = Math.max(0, pending - 1)
         settle()
@@ -187,12 +214,42 @@ export function createSpeaker(rate = 0.9): Speaker {
     whenDone(cb) {
       done = cb
       settle()
+      if (!done || watch) return
+      let quiet = 0
+      watch = setInterval(() => {
+        quiet = synth && (synth.speaking || synth.pending) ? 0 : quiet + 1
+        if (quiet >= 3 || Date.now() > deadline) {
+          pending = 0
+          live.clear()
+          settle()
+        }
+      }, 400)
     },
     stop() {
       epoch++
       pending = 0
+      deadline = 0
       done = null
+      clearInterval(watch)
+      watch = undefined
+      live.clear()
       synth?.cancel()
     },
   }
+}
+
+// Ждём, пока динамик действительно замолчит, плюс небольшая пауза, чтобы микрофон не услышал хвост фразы.
+export function afterSpeechQuiet(cb: () => void, extraMs = 350): () => void {
+  const synth = typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null
+  const started = Date.now()
+  let t: ReturnType<typeof setTimeout>
+  const tick = () => {
+    if (synth?.speaking && Date.now() - started < 2000) {
+      t = setTimeout(tick, 100)
+      return
+    }
+    t = setTimeout(cb, extraMs)
+  }
+  tick()
+  return () => clearTimeout(t)
 }

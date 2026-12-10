@@ -69,6 +69,11 @@ export async function talk(
       onText(chunk)
     }
   }
+  const tail = dec.decode()
+  if (tail) {
+    all += tail
+    onText(tail)
+  }
   return all
 }
 

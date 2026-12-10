@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChatError } from '../lib/api'
 import type { Correction } from '../lib/prompt'
-import { canListen, createSpeaker, isIOS, listenPhrase, type Speaker } from '../lib/speech'
+import { afterSpeechQuiet, canListen, createSpeaker, isIOS, listenPhrase, type Speaker } from '../lib/speech'
 import type { Profile } from '../lib/types'
 import { checkPhrase, splitSentences, talk, type Turn } from '../lib/voice'
 
@@ -16,6 +16,7 @@ type Item = {
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
 
 const SILENCE_MS = 60_000
+const SESSION_MS = 30 * 60_000 // длинная сессия — повод отдохнуть и защита от «телефон слушает телевизор»
 
 const STATUS: Record<Exclude<Phase, 'idle'>, string> = {
   listening: '🎙 Слушаю… говорите по-английски',
@@ -54,6 +55,11 @@ export default function Voice({
   const speakerRef = useRef<Speaker | null>(null)
   const recRef = useRef<{ stop(): void } | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const phaseRef = useRef<Phase>('idle')
+  const startedAtRef = useRef(0)
+  const watchRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
+  const waitRef = useRef<(() => void) | null>(null)
+  const wakeRef = useRef<{ release(): Promise<void> } | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
 
   const supported = canListen() && !isIOS()
@@ -61,6 +67,10 @@ export default function Voice({
   const setAll = (next: Item[]) => {
     itemsRef.current = next
     setItems(next)
+  }
+  const go = (p: Phase) => {
+    phaseRef.current = p
+    setPhase(p)
   }
   const patch = (id: number, p: Partial<Item>) =>
     setAll(itemsRef.current.map((it) => (it.id === id ? { ...it, ...p } : it)))
@@ -73,7 +83,18 @@ export default function Voice({
   useEffect(() => {
     if (!active) stopAll()
   }, [active])
-  useEffect(() => () => stopAll(), [])
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden && runningRef.current) {
+        stopAll('Разговор остановлен: приложение было свёрнуто или экран погас. Нажмите «Начать разговор», чтобы продолжить.')
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      stopAll()
+    }
+  }, [])
 
   function cutCurrent() {
     genRef.current++
@@ -82,13 +103,20 @@ export default function Voice({
     recRef.current?.stop()
     recRef.current = null
     speakerRef.current?.stop()
+    waitRef.current?.()
+    waitRef.current = null
     setInterim('')
   }
 
   function stopAll(message: string | null = null) {
     runningRef.current = false
     cutCurrent()
-    setPhase('idle')
+    clearInterval(watchRef.current)
+    watchRef.current = undefined
+    void wakeRef.current?.release().catch(() => {})
+    wakeRef.current = null
+    setAll(itemsRef.current.filter((it) => it.role === 'user' || it.text.trim()))
+    go('idle')
     if (message) setNotice(message)
   }
 
@@ -105,7 +133,7 @@ export default function Voice({
   function listen() {
     if (!runningRef.current) return
     const g = genRef.current
-    setPhase('listening')
+    go('listening')
     setInterim('')
     recRef.current = listenPhrase({
       onInterim: (t) => {
@@ -119,6 +147,7 @@ export default function Voice({
           return stopAll('Разрешите приложению доступ к микрофону и нажмите «Начать разговор» снова.')
         }
         if (error === 'network') return stopAll(ERRORS.network)
+        if (error) return stopAll('Микрофон сейчас занят или недоступен. Попробуйте начать разговор снова.')
         if (!text) {
           if (Date.now() - lastHeardRef.current > SILENCE_MS) {
             return stopAll('Разговор остановлен: вас долго не было слышно.')
@@ -139,7 +168,7 @@ export default function Voice({
       .map((it) => ({ role: it.role, text: it.text }))
     const botItem: Item = { id: nextId.current++, role: 'assistant', text: '' }
     setAll([...itemsRef.current, userItem, botItem])
-    setPhase('thinking')
+    go('thinking')
 
     // Проверка идёт параллельно и не задерживает ответ.
     checkPhrase(code, profile, text).then(
@@ -165,7 +194,7 @@ export default function Voice({
           buf = rest
           for (const s of done) {
             speaker.say(s)
-            setPhase('speaking')
+            go('speaking')
           }
         },
         ctrl.signal,
@@ -179,9 +208,18 @@ export default function Voice({
     abortRef.current = null
     if (buf.trim()) {
       speaker.say(buf.trim())
-      setPhase('speaking')
+      go('speaking')
     }
     speaker.whenDone(() => {
+      if (g === genRef.current) listenAfterSpeech()
+    })
+  }
+
+  // Микрофон включаем, только когда динамик точно замолчал, иначе ИИ услышит сам себя.
+  function listenAfterSpeech() {
+    const g = genRef.current
+    waitRef.current = afterSpeechQuiet(() => {
+      waitRef.current = null
       if (g === genRef.current) listen()
     })
   }
@@ -190,7 +228,28 @@ export default function Voice({
     setNotice(null)
     runningRef.current = true
     lastHeardRef.current = Date.now()
+    startedAtRef.current = Date.now()
     speakerRef.current ??= createSpeaker()
+    // Экран не гаснет, пока идёт разговор (если браузер это умеет).
+    const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock
+    wl?.request('screen').then(
+      (l) => {
+        if (runningRef.current) wakeRef.current = l
+        else void l.release().catch(() => {})
+      },
+      () => {},
+    )
+    // Сторож: тишина и слишком длинная сессия останавливают разговор, даже если распознавание «зависло».
+    clearInterval(watchRef.current)
+    watchRef.current = setInterval(() => {
+      if (!runningRef.current) return
+      if (Date.now() - startedAtRef.current > SESSION_MS) {
+        return stopAll('Вы говорили 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.')
+      }
+      if (phaseRef.current === 'listening' && Date.now() - lastHeardRef.current > SILENCE_MS + 10_000) {
+        stopAll('Разговор остановлен: вас долго не было слышно.')
+      }
+    }, 5000)
     listen()
   }
 
@@ -200,7 +259,8 @@ export default function Voice({
     cutCurrent()
     setAll(itemsRef.current.filter((it) => it.role === 'user' || it.text.trim()))
     lastHeardRef.current = Date.now()
-    listen()
+    go('listening')
+    listenAfterSpeech()
   }
 
   function clear() {

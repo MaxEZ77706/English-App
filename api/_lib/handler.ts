@@ -107,12 +107,12 @@ export type Sink = {
 }
 
 export type TalkDeps = BaseDeps & {
-  stream: (system: string, msgs: ChatMsg[], onText: (t: string) => void) => Promise<void>
+  stream: (system: string, msgs: ChatMsg[], onText: (t: string) => void, signal?: AbortSignal) => Promise<void>
 }
 
 // Потоковая реплика. Ошибка до первого текста — 502; после — поток просто заканчивается.
 export async function runTalk(
-  req: { code: string | undefined; body: unknown },
+  req: { code: string | undefined; body: unknown; signal?: AbortSignal },
   deps: TalkDeps,
   sink: Sink,
 ): Promise<void> {
@@ -132,7 +132,7 @@ export async function runTalk(
         sink.begin()
       }
       sink.write(t)
-    })
+    }, req.signal)
   } catch {
     /* ниже */
   }

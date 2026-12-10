@@ -35,6 +35,13 @@ describe('runTalk', () => {
     expect(msgs).toEqual(talkBody.messages)
   })
 
+  it('passes the request abort signal to the model stream', async () => {
+    const stream = vi.fn(async (_s: string, _m: unknown, on: (t: string) => void) => on('Hi'))
+    const ctrl = new AbortController()
+    await runTalk({ code: 'secret', body: talkBody, signal: ctrl.signal }, talkDeps(stream), sink())
+    expect(stream.mock.calls[0][3]).toBe(ctrl.signal)
+  })
+
   it('returns 401 for a wrong code without calling the model', async () => {
     const stream = vi.fn()
     const s = sink()

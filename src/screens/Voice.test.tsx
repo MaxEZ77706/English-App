@@ -7,6 +7,7 @@ import Voice from './Voice'
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const profile = { age: 60, level: 'A2' as const }
+const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
 const flush = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)) })
 
 type FakeRec = {
@@ -118,8 +119,23 @@ test('full turn: hear phrase, show correction, speak reply by sentences, listen 
   expect(recs).toHaveLength(1)
   expect(el.textContent).toContain('Говорю')
   act(() => spoken.forEach((u) => u.onend!()))
+  expect(recs).toHaveLength(1) // небольшая пауза, чтобы микрофон не услышал хвост фразы
+  await wait(400)
   expect(recs).toHaveLength(2)
   expect(el.textContent).toContain('Слушаю')
+})
+
+test('if speech never reports the end, the mic still comes back', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+    url === '/api/check' ? new Response(JSON.stringify({ raw: '{"correction":null}' })) : streamRes(['Hi! How are you?']),
+  ))
+  const el = mountVoice()
+  click(el, 'Начать разговор')
+  say('hello')
+  await flush()
+  expect(el.textContent).toContain('Говорю')
+  await wait(1700) // onend не пришёл; сторож считает речь законченной
+  expect(recs).toHaveLength(2)
 })
 
 test('interrupt stops speech and listens again; finish stops everything', async () => {
@@ -133,6 +149,7 @@ test('interrupt stops speech and listens again; finish stops everything', async 
   expect(el.textContent).toContain('Говорю')
   click(el, 'Перебить')
   expect(cancels).toBeGreaterThan(0)
+  await wait(400)
   expect(recs).toHaveLength(2)
   // Старые фразы, договорённые после «Перебить», не включают микрофон ещё раз.
   act(() => spoken.forEach((u) => u.onend!()))
@@ -174,4 +191,37 @@ test('microphone permission denied is explained', () => {
     recs[0].onend!()
   })
   expect(el.textContent).toContain('доступ к микрофону')
+})
+
+test('a microphone failure stops with a message instead of restarting in a loop', () => {
+  const el = mountVoice()
+  click(el, 'Начать разговор')
+  act(() => {
+    recs[0].onerror!({ error: 'audio-capture' })
+    recs[0].onend!()
+  })
+  expect(recs).toHaveLength(1)
+  expect(el.textContent).toContain('Микрофон сейчас занят')
+})
+
+test('hiding the app stops the conversation', () => {
+  const el = mountVoice()
+  click(el, 'Начать разговор')
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+  act(() => document.dispatchEvent(new Event('visibilitychange')))
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+  expect(recs[0].aborted).toBe(true)
+  expect(el.textContent).toContain('экран погас')
+})
+
+test('finishing while the AI is thinking removes the empty bubble', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+  const el = mountVoice()
+  click(el, 'Начать разговор')
+  say('hello')
+  await flush()
+  expect(el.querySelector('.typing')).not.toBeNull()
+  click(el, 'Закончить')
+  expect(el.querySelector('.typing')).toBeNull()
+  expect(el.textContent).toContain('hello')
 })

@@ -56,16 +56,20 @@ export async function streamClaude(
   system: string,
   msgs: ChatMsg[],
   onText: (t: string) => void,
+  signal?: AbortSignal,
 ): Promise<void> {
   const client = new Anthropic({ apiKey })
-  const stream = client.messages.stream({
+  const stream = client.messages.stream(
+    {
     model: MODEL,
     max_tokens: 400,
     system,
     messages: msgs,
     thinking: { type: 'disabled' },
     output_config: { effort: 'low' },
-  })
+    },
+    { signal },
+  )
   for await (const ev of stream) {
     if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') onText(ev.delta.text)
   }

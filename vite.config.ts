@@ -54,10 +54,17 @@ function devApi(env: Record<string, string>): Plugin {
         )
         sendJson(res, out.status, out.json)
       })
-      route('/api/talk', (code, body, res) =>
-        runTalk(
-          { code, body },
-          { ...base(counters.talk), stream: (system, msgs, onText) => streamClaude(apiKey, system, msgs, onText) },
+      route('/api/talk', (code, body, res) => {
+        const ctrl = new AbortController()
+        res.on('close', () => {
+          if (!res.writableEnded) ctrl.abort()
+        })
+        return runTalk(
+          { code, body, signal: ctrl.signal },
+          {
+            ...base(counters.talk),
+            stream: (system, msgs, onText, signal) => streamClaude(apiKey, system, msgs, onText, signal),
+          },
           {
             json: (status, b) => sendJson(res, status, b),
             begin: () => {
@@ -68,8 +75,8 @@ function devApi(env: Record<string, string>): Plugin {
             write: (t) => res.write(t),
             end: () => res.end(),
           },
-        ),
-      )
+        )
+      })
     },
   }
 }
