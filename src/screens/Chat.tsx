@@ -37,6 +37,8 @@ export default function Chat({
   const [error, setError] = useState<string | null>(null)
   const [known, setKnown] = useState<Set<string>>(() => new Set(loadWords().map((w) => keyOf(w.word))))
   const [listening, setListening] = useState(false)
+  const [micError, setMicError] = useState(false)
+  const genRef = useRef(0)
   const endRef = useRef<HTMLDivElement>(null)
   const mic = canListen()
 
@@ -54,17 +56,20 @@ export default function Chat({
   }
 
   async function request(history: ChatMsg[]) {
+    const g = genRef.current
     setBusy(true)
     setError(null)
     try {
       const r = await sendChat(code, profile, history)
+      if (g !== genRef.current) return
       update([...history, { role: 'assistant', text: r.reply, correction: r.correction, newWords: r.newWords }])
     } catch (e) {
+      if (g !== genRef.current) return
       const m = e instanceof Error ? e.message : 'server'
       if (m === 'bad_code') onBadCode()
       else setError(ERRORS[m as keyof typeof ERRORS] ?? ERRORS.server)
     } finally {
-      setBusy(false)
+      if (g === genRef.current) setBusy(false)
     }
   }
 
@@ -83,7 +88,9 @@ export default function Chat({
 
   function newChat() {
     if (!confirm('Начать новый разговор? Текущая переписка будет удалена.')) return
+    genRef.current++
     update([])
+    setBusy(false)
     setError(null)
   }
 
@@ -95,11 +102,12 @@ export default function Chat({
   async function dictate() {
     if (listening) return
     setListening(true)
+    setMicError(false)
     try {
       const t = await listen('en-US')
       if (t) setInput((v) => (v ? v + ' ' : '') + t)
     } catch {
-      /* ignore */
+      setMicError(true)
     } finally {
       setListening(false)
     }
@@ -152,13 +160,13 @@ export default function Chat({
               )}
               {m.newWords && m.newWords.length > 0 && (
                 <div className="chips">
-                  {m.newWords.map((w) =>
+                  {m.newWords.map((w, wi) =>
                     known.has(keyOf(w.word)) ? (
-                      <span key={w.word} className="chip done">
-                        ✓ в словаре
+                      <span key={`${w.word}-${wi}`} className="chip done">
+                        {w.word} ✓ в словаре
                       </span>
                     ) : (
-                      <button key={w.word} type="button" className="chip" onClick={() => learn(w.word, w.translation)}>
+                      <button key={`${w.word}-${wi}`} type="button" className="chip" onClick={() => learn(w.word, w.translation)}>
                         + {w.word} — {w.translation}
                       </button>
                     ),
@@ -177,11 +185,11 @@ export default function Chat({
           </div>
         )}
 
-        {error && (
-          <div className="chat-error" role="alert">
-            <p>{error}</p>
-            {lastIsUser && (
-              <button type="button" className="btn secondary" onClick={retry} disabled={busy}>
+        {(error || (lastIsUser && !busy)) && (
+          <div className="chat-error" role={error ? 'alert' : undefined}>
+            {error && <p>{error}</p>}
+            {lastIsUser && !busy && (
+              <button type="button" className="btn secondary" onClick={retry}>
                 Повторить
               </button>
             )}
@@ -190,6 +198,8 @@ export default function Chat({
         <div ref={endRef} />
       </div>
 
+      {listening && <p className="hint" role="status" style={{ padding: '0 20px' }}>Слушаю…</p>}
+      {micError && !listening && <p className="error" role="status" style={{ padding: '0 20px' }}>Не удалось распознать речь</p>}
       <form
         className="composer"
         onSubmit={(e) => {

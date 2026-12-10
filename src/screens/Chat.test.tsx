@@ -2,6 +2,7 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { loadChat } from '../lib/storage'
 import Chat from './Chat'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -81,4 +82,28 @@ test('network error shows message and retry works', async () => {
   await flush()
   expect(el.textContent).toContain('Hi there')
   expect(el.textContent).not.toContain('Нет соединения')
+})
+
+test('reply arriving after "Новый разговор" is discarded', async () => {
+  let resolve!: (v: unknown) => void
+  vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise((r) => { resolve = r })))
+  vi.stubGlobal('confirm', () => true)
+  const { el } = mount()
+  typeMsg(el, 'Hello')
+  sendClick(el)
+  await flush()
+  act(() => ([...el.querySelectorAll('button')].find((b) => b.textContent === 'Новый разговор') as HTMLElement).click())
+  resolve({ ok: true, status: 200, json: async () => ({ raw: '{"reply":"Old reply","correction":null,"newWords":[]}' }) })
+  await flush()
+  expect(el.textContent).not.toContain('Old reply')
+  expect(el.querySelectorAll('.msg').length).toBe(0)
+  expect(loadChat()).toEqual([])
+  expect((el.querySelector('button[type=submit]') as HTMLButtonElement).disabled).toBe(true) // empty input only, not busy
+  expect(el.querySelector('[role=status]')).toBeNull()
+})
+
+test('retry shown after reload when last message is the user\'s', () => {
+  localStorage.setItem('chat', JSON.stringify([{ role: 'user', text: 'Hi' }]))
+  const { el } = mount()
+  expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Повторить')).toBe(true)
 })
