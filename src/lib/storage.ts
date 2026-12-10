@@ -1,6 +1,6 @@
 import type { ChatMsg, Profile, Word } from './types'
 
-const K = { profile: 'profile', words: 'words', chat: 'chat', code: 'code' }
+const K = { profile: 'profile', words: 'words', chat: 'chat', code: 'code', seeded: 'seeded' }
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -39,6 +39,13 @@ export function addWord(word: string, translation: string): Word[] {
   ]
   saveWords(next)
   return next
+}
+
+export function isSeeded(): boolean {
+  return read<boolean>(K.seeded, false) === true
+}
+export function markSeeded(): void {
+  write(K.seeded, true)
 }
 
 export function loadChat(): ChatMsg[] {

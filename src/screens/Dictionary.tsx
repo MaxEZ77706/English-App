@@ -1,11 +1,213 @@
-import type { Profile } from '../lib/types'
+import { useEffect, useState } from 'react'
+import { LEVEL_WORDS } from '../data/words'
+import { speak } from '../lib/speech'
+import { addWord, isSeeded, loadWords, markSeeded, saveWords } from '../lib/storage'
+import { dueWords, review } from '../lib/srs'
+import type { Profile, Word } from '../lib/types'
 
-// Заглушка: тело заменит задача 6.
-export default function Dictionary(_props: { profile: Profile }) {
+function seedAndLoad(level: Profile['level']): Word[] {
+  if (!isSeeded()) {
+    for (const w of LEVEL_WORDS[level]) addWord(w.word, w.translation)
+    markSeeded()
+  }
+  return loadWords()
+}
+
+function shuffle<T>(xs: T[]): T[] {
+  const a = [...xs]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+interface Session {
+  queue: Word[]
+  index: number
+  revealed: boolean
+  remembered: number
+}
+
+export default function Dictionary({ profile, active }: { profile: Profile; active: boolean }) {
+  const [words, setWords] = useState<Word[]>(() => seedAndLoad(profile.level))
+  const [query, setQuery] = useState('')
+  const [en, setEn] = useState('')
+  const [ru, setRu] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
+  const [session, setSession] = useState<Session | null>(null)
+
+  useEffect(() => {
+    if (active) setWords(loadWords())
+  }, [active])
+
+  const due = dueWords(words, Date.now())
+  const q = query.trim().toLowerCase()
+  const shown = q
+    ? words.filter((w) => w.word.toLowerCase().includes(q) || w.translation.toLowerCase().includes(q))
+    : words
+
+  function submitWord(e: React.FormEvent) {
+    e.preventDefault()
+    if (!en.trim() || !ru.trim()) {
+      setFormError('Заполните оба поля: английское слово и перевод.')
+      return
+    }
+    setFormError(null)
+    setWords(addWord(en, ru.trim()))
+    setEn('')
+    setRu('')
+  }
+
+  function remove(w: Word) {
+    if (!confirm(`Удалить слово «${w.word}»?`)) return
+    const next = loadWords().filter((x) => x.id !== w.id)
+    saveWords(next)
+    setWords(next)
+  }
+
+  function addLevel() {
+    for (const w of LEVEL_WORDS[profile.level]) addWord(w.word, w.translation)
+    setWords(loadWords())
+  }
+
+  function startReview() {
+    setSession({ queue: shuffle(due), index: 0, revealed: false, remembered: 0 })
+  }
+
+  function answer(ok: boolean) {
+    if (!session) return
+    const card = session.queue[session.index]
+    const updated = review(card, ok, Date.now())
+    const next = loadWords().map((w) => (w.id === updated.id ? updated : w))
+    saveWords(next)
+    setWords(next)
+    setSession({
+      ...session,
+      index: session.index + 1,
+      revealed: false,
+      remembered: session.remembered + (ok ? 1 : 0),
+    })
+  }
+
+  if (session) {
+    const total = session.queue.length
+    if (session.index >= total) {
+      return (
+        <div className="screen stack">
+          <h1>Готово!</h1>
+          <p className="summary">
+            Помню: {session.remembered}, повторить ещё: {total - session.remembered}
+          </p>
+          <button type="button" className="btn" onClick={() => setSession(null)}>
+            Готово
+          </button>
+        </div>
+      )
+    }
+    const card = session.queue[session.index]
+    return (
+      <div className="screen stack">
+        <p className="hint">
+          {session.index + 1} из {total}
+        </p>
+        <div className="flash">
+          <div className="flash-word">
+            {card.word}
+            <button type="button" className="speak" aria-label="Прослушать" onClick={() => speak(card.word)}>
+              🔊
+            </button>
+          </div>
+          {session.revealed && <div className="flash-tr">{card.translation}</div>}
+        </div>
+        {session.revealed ? (
+          <div className="answers">
+            <button type="button" className="btn" onClick={() => answer(true)}>
+              Помню
+            </button>
+            <button type="button" className="btn secondary" onClick={() => answer(false)}>
+              Не помню
+            </button>
+          </div>
+        ) : (
+          <button type="button" className="btn" onClick={() => setSession({ ...session, revealed: true })}>
+            Показать перевод
+          </button>
+        )}
+      </div>
+    )
+  }
+
   return (
-    <div className="screen">
-      <h1>Словарь</h1>
-      <p className="hint">Скоро</p>
+    <div className="screen stack">
+      <div>
+        <h1>Словарь</h1>
+        <p className="hint">Слов: {words.length}</p>
+      </div>
+
+      <div>
+        <button type="button" className="btn" disabled={due.length === 0} onClick={startReview}>
+          Повторить ({due.length})
+        </button>
+        {due.length === 0 && <p className="hint dict-done">На сегодня всё повторено 🎉</p>}
+      </div>
+
+      <input
+        type="text"
+        aria-label="Поиск"
+        placeholder="Поиск по словам"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+
+      {words.length > 0 && shown.length === 0 && <p className="hint">Ничего не найдено.</p>}
+      <ul className="word-list">
+        {shown.map((w) => (
+          <li key={w.id} className="word-row">
+            <div className="word-main">
+              <div className="word-en">{w.word}</div>
+              <div className="word-ru">{w.translation}</div>
+              <div className="word-box">Выучено на {w.box} из 5</div>
+            </div>
+            <button type="button" className="speak" aria-label="Прослушать" onClick={() => speak(w.word)}>
+              🔊
+            </button>
+            <button type="button" className="del" aria-label={`Удалить ${w.word}`} onClick={() => remove(w)}>
+              ✕
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <form className="add-form stack" onSubmit={submitWord} noValidate>
+        <h2>Добавить слово</h2>
+        <input
+          type="text"
+          aria-label="По-английски"
+          placeholder="По-английски"
+          value={en}
+          onChange={(e) => setEn(e.target.value)}
+        />
+        <input
+          type="text"
+          aria-label="По-русски"
+          placeholder="Перевод по-русски"
+          value={ru}
+          onChange={(e) => setRu(e.target.value)}
+        />
+        {formError && (
+          <p className="error" role="alert">
+            {formError}
+          </p>
+        )}
+        <button type="submit" className="btn">
+          Добавить слово
+        </button>
+      </form>
+
+      <button type="button" className="btn secondary" onClick={addLevel}>
+        Добавить слова уровня {profile.level}
+      </button>
     </div>
   )
 }

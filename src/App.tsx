@@ -50,10 +50,10 @@ export default function App() {
   return (
     <div className="with-tabs">
       <div hidden={tab !== 'chat'}>
-        <Chat profile={profile} code={code} onBadCode={dropCode} />
+        <Chat profile={profile} code={code} onBadCode={dropCode} active={tab === 'chat'} />
       </div>
       <div hidden={tab !== 'dict'}>
-        <Dictionary profile={profile} />
+        <Dictionary profile={profile} active={tab === 'dict'} />
       </div>
       <div hidden={tab !== 'profile'}>
         <Profile

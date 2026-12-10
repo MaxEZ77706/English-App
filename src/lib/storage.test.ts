@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { addWord, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode } from './storage'
+import { addWord, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode, isSeeded, markSeeded } from './storage'
 
 beforeEach(() => localStorage.clear())
 
@@ -26,5 +26,10 @@ describe('storage', () => {
     expect(ws).toHaveLength(1)
     expect(ws[0].box).toBe(1)
     expect(loadWords()).toHaveLength(1)
+  })
+  it('seeded flag defaults false and persists', () => {
+    expect(isSeeded()).toBe(false)
+    markSeeded()
+    expect(isSeeded()).toBe(true)
   })
 })

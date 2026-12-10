@@ -24,10 +24,12 @@ export default function Chat({
   profile,
   code,
   onBadCode,
+  active = true,
 }: {
   profile: Profile
   code: string
   onBadCode: () => void
+  active?: boolean
 }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>(loadChat)
   const [input, setInput] = useState('')
@@ -37,6 +39,10 @@ export default function Chat({
   const [listening, setListening] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
   const mic = canListen()
+
+  useEffect(() => {
+    if (active) setKnown(new Set(loadWords().map((w) => keyOf(w.word))))
+  }, [active])
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' })

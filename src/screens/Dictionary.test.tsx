@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { LEVEL_WORDS } from '../data/words'
+import { loadWords, saveWords } from '../lib/storage'
+import Dictionary from './Dictionary'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const profile = { age: 60, level: 'A1' as const }
+function mount(active = true) {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<Dictionary profile={profile} active={active} />))
+  return { el, rerender: (a: boolean) => act(() => root.render(<Dictionary profile={profile} active={a} />)) }
+}
+const click = (el: Element) => act(() => (el as HTMLElement).click())
+const btn = (el: HTMLElement, text: string) =>
+  [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(text))!
+function type(input: HTMLInputElement, v: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  document.body.innerHTML = ''
+})
+
+test('seeds level words on first mount only once', () => {
+  const { el } = mount()
+  expect(loadWords().length).toBe(LEVEL_WORDS.A1.length)
+  expect(localStorage.getItem('seeded')).toBe('true')
+  expect(el.textContent).toContain('Повторить (' + LEVEL_WORDS.A1.length + ')')
+  document.body.innerHTML = ''
+  mount()
+  expect(loadWords().length).toBe(LEVEL_WORDS.A1.length)
+})
+
+test('search filters by word or translation', () => {
+  const { el } = mount()
+  type(el.querySelector('input[aria-label=Поиск]')!, 'хлеб')
+  const rows = el.querySelectorAll('.word-row')
+  expect(rows.length).toBe(1)
+  expect(rows[0].textContent).toContain('bread')
+})
+
+test('add form validates and dedupes', () => {
+  const { el } = mount()
+  const before = loadWords().length
+  click(el.querySelector('.add-form button[type=submit]')!)
+  expect(el.textContent).toContain('Заполните оба поля')
+  type(el.querySelector('input[aria-label="По-английски"]')!, 'HOUSE')
+  type(el.querySelector('input[aria-label="По-русски"]')!, 'дом')
+  click(el.querySelector('.add-form button[type=submit]')!)
+  expect(loadWords().length).toBe(before)
+  type(el.querySelector('input[aria-label="По-английски"]')!, 'cat')
+  type(el.querySelector('input[aria-label="По-русски"]')!, 'кошка')
+  click(el.querySelector('.add-form button[type=submit]')!)
+  expect(loadWords().length).toBe(before + 1)
+})
+
+test('delete asks for confirmation', () => {
+  const { el } = mount()
+  const before = loadWords().length
+  const spy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
+  click(el.querySelector('.del')!)
+  expect(loadWords().length).toBe(before)
+  click(el.querySelector('.del')!)
+  expect(loadWords().length).toBe(before - 1)
+  spy.mockRestore()
+})
+
+test('review flow updates boxes and shows summary', () => {
+  localStorage.setItem('seeded', 'true')
+  const now = Date.now()
+  saveWords([
+    { id: 'a', word: 'apple', translation: 'яблоко', box: 2, due: now - 1000 },
+    { id: 'b', word: 'bread', translation: 'хлеб', box: 3, due: now - 1000 },
+    { id: 'c', word: 'milk', translation: 'молоко', box: 1, due: now + 86400000 },
+  ])
+  const { el } = mount()
+  expect(el.textContent).toContain('Повторить (2)')
+  click(btn(el, 'Повторить'))
+  expect(el.textContent).toContain('1 из 2')
+  expect(el.textContent).not.toContain('яблоко')
+  click(btn(el, 'Показать перевод'))
+  click(btn(el, 'Помню'))
+  expect(el.textContent).toContain('2 из 2')
+  click(btn(el, 'Показать перевод'))
+  click(btn(el, 'Не помню'))
+  expect(el.textContent).toContain('Помню: 1, повторить ещё: 1')
+  const ws = loadWords()
+  const boxes = ws.filter((w) => w.id !== 'c').map((w) => w.box).sort()
+  expect(boxes).toEqual([1, 3].sort())
+  click(btn(el, 'Готово'))
+  expect(el.textContent).toContain('Словарь')
+})
+
+test('reloads words from storage when becoming active', () => {
+  const { el, rerender } = mount(false)
+  saveWords([{ id: 'z', word: 'zebra', translation: 'зебра', box: 1, due: Date.now() }])
+  rerender(true)
+  expect(el.textContent).toContain('zebra')
+})
+
+test('nothing due: button disabled with hint', () => {
+  localStorage.setItem('seeded', 'true')
+  saveWords([{ id: 'c', word: 'milk', translation: 'молоко', box: 2, due: Date.now() + 86400000 }])
+  const { el } = mount()
+  expect((btn(el, 'Повторить') as HTMLButtonElement).disabled).toBe(true)
+  expect(el.textContent).toContain('На сегодня всё повторено')
+})
