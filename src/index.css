@@ -164,11 +164,28 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .call.on .call-stage { padding-top: 12px; padding-bottom: 4px; }
 .call-new { position: absolute; top: 12px; right: 14px; min-height: 44px; padding: 6px 14px; font: inherit; font-size: 1rem; color: var(--accent); background: #fff; border: 1px solid #c7dcd6; border-radius: 22px; cursor: pointer; }
 
-.orb { --size: 164px; position: relative; width: var(--size); height: var(--size); transition: width 0.4s ease, height 0.4s ease; }
-.call.on .orb { --size: 104px; }
+.orb { --size: 180px; position: relative; width: var(--size); height: var(--size); transition: width 0.4s ease, height 0.4s ease; }
+.call.on .orb { --size: 120px; }
 .orb-core, .orb-ring { position: absolute; border-radius: 50%; }
-.orb-core { inset: 24%; display: flex; align-items: center; justify-content: center; font-size: calc(var(--size) * 0.22); color: #e3f1ee; background: var(--accent); }
-.orb-ring.r1 { inset: 11%; border: 3px solid rgba(15, 92, 99, 0.38); }
+.orb-core { inset: 14%; overflow: hidden; background: var(--accent); }
+.face { display: block; width: 100%; height: 100%; --mouth: 0; }
+.face .hair { fill: #4a3228; }
+.face .skin { fill: #f2cfb3; }
+.face .skin-dark { fill: #e0b394; }
+.face .blouse { fill: #f3e6d3; }
+.face .collar { fill: none; stroke: #c9b49a; stroke-width: 1.4; stroke-linejoin: round; }
+.face .brow { fill: none; stroke: #4a3228; stroke-width: 1.6; stroke-linecap: round; }
+.face .eyes { fill: #2b211d; transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+.face .glasses { fill: none; stroke: #6b4a3c; stroke-width: 1.2; }
+.face .cheek { fill: #e9a3a0; opacity: 0.45; }
+.face .smile { fill: none; stroke: #a5473f; stroke-width: 1.6; stroke-linecap: round; opacity: calc(1 - var(--mouth) * 4); }
+.face .mouth { fill: #8e3434; transform-box: fill-box; transform-origin: 50% 30%; transform: scale(calc(0.7 + var(--mouth) * 0.3), var(--mouth)); }
+.face .head { transform-box: fill-box; transform-origin: 50% 90%; transition: transform 0.5s ease; }
+.orb[data-phase='listening'] .face .head { animation: nod 3.2s ease-in-out infinite; }
+.orb[data-phase='thinking'] .face .eyes, .orb[data-phase='connecting'] .face .eyes { animation: none; transform: translate(1.5px, -1.5px); }
+@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes nod { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(-3deg) translateY(0.5px); } 60% { transform: rotate(2deg); } }
+.orb-ring.r1 { inset: 6%; border: 3px solid rgba(15, 92, 99, 0.38); }
 .orb-ring.r2 { inset: 0; border: 2px solid rgba(15, 92, 99, 0.18); }
 .orb[data-phase='speaking'] .orb-ring { animation: talk 0.9s ease-in-out infinite; }
 .orb[data-phase='speaking'] .r2 { animation-delay: 0.18s; }
@@ -207,7 +224,7 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .round-btn:focus-visible .round { outline: 3px solid var(--accent); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .orb .orb-ring { animation: none !important; }
+  .orb .orb-ring, .face .eyes, .face .head { animation: none !important; }
   .orb { transition: none; }
 }
 

@@ -7,6 +7,8 @@ export type Player = {
   // cb — когда всё сказанное доиграно (сразу, если очередь пуста).
   whenDone(cb: () => void): void
   stop(): void
+  // Громкость того, что звучит прямо сейчас, 0..1 — по ней двигаются губы Анны.
+  level?(): number
 }
 
 export function createPlayer(
@@ -20,6 +22,9 @@ export function createPlayer(
   let epoch = 0
   let done: (() => void) | null = null
   let current: AudioBufferSourceNode | null = null
+  const analyser = ctx.createAnalyser?.()
+  const wave = analyser ? new Uint8Array(analyser.fftSize) : null
+  analyser?.connect(ctx.destination)
 
   const settle = () => {
     if (playing || queue.length > 0 || !done) return
@@ -32,7 +37,7 @@ export function createPlayer(
     new Promise<void>((resolve) => {
       const src = ctx.createBufferSource()
       src.buffer = buf
-      src.connect(ctx.destination)
+      src.connect(analyser ?? ctx.destination)
       current = src
       // Страховка: если onended не придёт, продолжаем по таймеру.
       const t = setTimeout(finish, buf.duration * 1000 + 1500)
@@ -81,6 +86,13 @@ export function createPlayer(
     whenDone(cb) {
       done = cb
       settle()
+    },
+    level() {
+      if (!analyser || !wave || !current) return 0
+      analyser.getByteTimeDomainData(wave)
+      let sum = 0
+      for (const v of wave) sum += (v - 128) ** 2
+      return Math.min(1, Math.sqrt(sum / wave.length) / 128 * 4)
     },
     stop() {
       epoch++

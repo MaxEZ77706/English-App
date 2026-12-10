@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LESSON_START, type Correction } from '../lib/prompt'
+import Face from '../components/Face'
 import Said from '../components/Said'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
@@ -99,6 +100,7 @@ export default function Voice({
   const watchRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
   const wakeRef = useRef<{ release(): Promise<void> } | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
+  const faceRef = useRef<SVGSVGElement>(null)
 
   const setAll = (next: Item[]) => {
     itemsRef.current = next
@@ -116,6 +118,29 @@ export default function Voice({
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [items, interim, phase])
+
+  // Губы Анны следуют за громкостью её голоса.
+  useEffect(() => {
+    const face = faceRef.current
+    if (!face) return
+    if (phase !== 'speaking' || typeof requestAnimationFrame !== 'function') {
+      face.style.setProperty('--mouth', '0')
+      return
+    }
+    let raf = 0
+    let open = 0
+    const loop = () => {
+      const target = playerRef.current?.level?.() ?? 0
+      open += (target - open) * (target > open ? 0.6 : 0.3)
+      face.style.setProperty('--mouth', open.toFixed(2))
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => {
+      cancelAnimationFrame(raf)
+      face.style.setProperty('--mouth', '0')
+    }
+  }, [phase])
 
   useEffect(() => {
     if (!active) stopAll()
@@ -390,7 +415,9 @@ export default function Voice({
         <div className="orb" data-phase={phase} aria-hidden="true">
           <span className="orb-ring r2" />
           <span className="orb-ring r1" />
-          <span className="orb-core">А</span>
+          <span className="orb-core">
+            <Face ref={faceRef} />
+          </span>
         </div>
         <div className="call-name">Анна</div>
         <div className="call-status" role="status">

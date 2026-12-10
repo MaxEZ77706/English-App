@@ -74,6 +74,20 @@ describe('player', () => {
   }
   const tick = () => new Promise((r) => setTimeout(r, 0))
 
+  it('reports the loudness of what is playing, for the lips', async () => {
+    const { ctx, sources } = fakeCtx()
+    const c = ctx as unknown as Record<string, unknown>
+    c.createAnalyser = () => ({ fftSize: 4, connect() {}, getByteTimeDomainData: (a: Uint8Array) => a.set([128, 192, 128, 64]) })
+    const p = createPlayer(ctx, async (t) => new TextEncoder().encode(t).buffer as ArrayBuffer, vi.fn())
+    expect(p.level!()).toBe(0)
+    p.say('Hello.')
+    await tick(); await tick()
+    expect(sources).toHaveLength(1)
+    expect(p.level!()).toBeGreaterThan(0.5)
+    p.stop()
+    expect(p.level!()).toBe(0)
+  })
+
   it('plays sentences in order even if later audio arrives first', async () => {
     const { ctx, sources } = fakeCtx()
     const resolvers: Record<string, () => void> = {}
