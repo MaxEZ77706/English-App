@@ -160,7 +160,7 @@ const LANGUAGE_MIX: Record<Profile['level'], string> = {
 // Голосовой учитель: всё, что он пишет, будет озвучено.
 export function buildVoicePrompt(p: Profile): string {
   const beginner = p.level === 'A1' || p.level === 'A2'
-  return `You are a warm, patient English teacher giving a one-to-one voice lesson, like a phone call. The student is ${p.age} years old, a native Russian speaker, English level ${p.level} (CEFR).
+  return `You are Anna (Анна), a warm, patient English teacher giving a one-to-one voice lesson, like a phone call. The student is ${p.age} years old, a native Russian speaker, English level ${p.level} (CEFR).
 
 Language and level:
 ${LANGUAGE_MIX[p.level]}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LESSON_START, type Correction } from '../lib/prompt'
+import { markEnglish } from '../lib/teacher/lang'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
 import { openScribe, type Scribe, type ScribeHandlers } from '../lib/teacher/scribe'
@@ -23,11 +24,29 @@ const STUCK_MS = 45_000 // учитель «думает» или «говори
 const FATAL = new Set(['bad_code', 'limit', 'voice_off'])
 const LONG_LESSON = 'Урок длился 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.'
 
-const STATUS: Record<Exclude<Phase, 'idle'>, string> = {
+const STATUS: Record<Phase, string> = {
+  idle: 'Готова начать урок',
   connecting: 'Подключаюсь…',
-  listening: '🎙 Слушаю… говорите',
+  listening: 'Слушаю вас, говорите',
   thinking: 'Учитель думает…',
-  speaking: '🔊 Учитель говорит…',
+  speaking: 'Учитель говорит…',
+}
+
+// Английские куски фразы выделены цветом, чтобы было видно, где English.
+function Said({ text }: { text: string }) {
+  return (
+    <>
+      {markEnglish(text).map((p, i) =>
+        p.en ? (
+          <span key={i} className="en" lang="en">
+            {p.text}
+          </span>
+        ) : (
+          p.text
+        ),
+      )}
+    </>
+  )
 }
 
 const ERRORS: Record<Exclude<VoiceError, 'bad_code'>, string> = {
@@ -373,56 +392,68 @@ export default function Voice({
 
   const running = phase !== 'idle'
   const visible = items.filter((it) => !it.hidden)
+  const lastBot = [...visible].reverse().find((it) => it.role === 'assistant')?.id
 
   return (
-    <div className="chat">
-      <div className="chat-head">
-        <h1>Урок</h1>
+    <div className={`chat call ${running ? 'on' : 'off'}`}>
+      <h1 className="sr-only">Урок</h1>
+      <div className="call-stage">
         {!running && visible.length > 0 && (
-          <button type="button" className="chat-new" onClick={clear}>
+          <button type="button" className="call-new" onClick={clear}>
             Новый урок
           </button>
         )}
+        <div className="orb" data-phase={phase} aria-hidden="true">
+          <span className="orb-ring r2" />
+          <span className="orb-ring r1" />
+          <span className="orb-core">А</span>
+        </div>
+        <div className="call-name">Анна</div>
+        <div className="call-status" role="status">
+          {STATUS[phase]}
+        </div>
       </div>
 
-      <div className="chat-list" aria-live="polite">
+      <div className="chat-list call-list" aria-live="polite">
         {visible.length === 0 && !running && (
-          <div className="chat-empty">
-            <p>Учитель поздоровается и начнёт урок. Отвечайте голосом по-английски.</p>
+          <div className="call-intro">
+            <p>Анна поздоровается и начнёт урок. Отвечайте голосом по-английски.</p>
             <p>
-              Не знаете слово — скажите его по-русски, учитель подскажет. Закончили фразу — просто помолчите секунду.
+              Не знаете слово — скажите его по-русски, Анна подскажет. Закончили фразу — просто помолчите секунду.
             </p>
           </div>
         )}
         {visible.map((it) =>
           it.role === 'user' ? (
-            <div key={it.id} className="msg user">
-              <div className="bubble">{it.text}</div>
+            <div key={it.id} className="line me">
+              <div className="said">{it.text}</div>
               {it.correction && (
-                <div className="correction">
-                  <div className="correction-label">✏️ Лучше сказать:</div>
-                  <div className="correction-fixed">{it.correction.fixed}</div>
-                  <div className="correction-why">{it.correction.explanation}</div>
+                <div className="fix">
+                  <div className="fix-label">Лучше сказать</div>
+                  <div className="fix-text" lang="en">
+                    {it.correction.fixed}
+                  </div>
+                  <div className="fix-why">{it.correction.explanation}</div>
                 </div>
               )}
             </div>
           ) : (
-            <div key={it.id} className="msg bot">
-              <div className="bubble">
-                {it.text || (
-                  <span className="typing" aria-label="Учитель думает">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                )}
-              </div>
+            <div key={it.id} className={`line teacher${it.id === lastBot ? ' last' : ''}`}>
+              {it.text ? (
+                <Said text={it.text} />
+              ) : (
+                <span className="typing" aria-label="Учитель думает">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+              )}
             </div>
           ),
         )}
         {phase === 'listening' && interim && (
-          <div className="msg user interim">
-            <div className="bubble">{interim}</div>
+          <div className="line me interim">
+            <div className="said">{interim}</div>
           </div>
         )}
         {notice && (
@@ -433,26 +464,30 @@ export default function Voice({
         <div ref={endRef} />
       </div>
 
-      <div className="voice-panel">
+      <div className="call-controls">
         {running ? (
           <>
-            <div className={`voice-status ${phase}`} role="status">
-              {STATUS[phase]}
-            </div>
-            <div className="composer-row">
-              {(phase === 'speaking' || phase === 'thinking') && (
-                <button type="button" className="send-btn" onClick={interrupt}>
-                  Перебить
-                </button>
-              )}
-              <button type="button" className="btn secondary voice-stop" onClick={() => stopAll()}>
-                Закончить
+            {(phase === 'speaking' || phase === 'thinking') && (
+              <button type="button" className="round-btn soft" onClick={interrupt}>
+                <span className="round" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="28" height="28"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-6.5v-1a1.5 1.5 0 0 1 3 0V12m0-5.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2a6 6 0 0 1-5.2-3l-2.6-4.6a1.5 1.5 0 0 1 2.6-1.5L8 13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                </span>
+                Перебить
               </button>
-            </div>
+            )}
+            <button type="button" className="round-btn end" onClick={() => stopAll()}>
+              <span className="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="30" height="30"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.4v-2.6a10 10 0 0 0-6.4 0v2.6l-3.6 1.4z" fill="currentColor"/></svg>
+              </span>
+              Закончить
+            </button>
           </>
         ) : (
-          <button type="button" className="btn voice-start" onClick={() => void start()}>
-            🎙 Начать урок
+          <button type="button" className="round-btn start" onClick={() => void start()}>
+            <span className="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="32" height="32"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-6 9a6 6 0 0 0 12 0M12 18v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
+            </span>
+            Начать урок
           </button>
         )}
       </div>

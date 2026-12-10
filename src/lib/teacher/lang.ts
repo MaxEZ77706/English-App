@@ -27,3 +27,28 @@ export function splitByLanguage(text: string): Segment[] {
     .map((s) => ({ ...s, text: s.text.replace(/^[\s—–-]+|[\s—–-]+$/g, '').trim() }))
     .filter((s) => /\p{L}/u.test(s.text))
 }
+
+// Для экрана: та же фраза целиком (ни один символ не теряется), английские куски помечены en.
+export function markEnglish(text: string): { text: string; en: boolean }[] {
+  const toks = text.split(/(\s+)/).filter(Boolean)
+  const kind = toks.map((t) => (/[А-Яа-яЁё]/.test(t) ? 'ru' : /[A-Za-z]/.test(t) ? 'en' : 'n'))
+  const out: { text: string; en: boolean }[] = []
+  const push = (s: string, en: boolean) => {
+    const last = out[out.length - 1]
+    if (last && last.en === en) last.text += s
+    else out.push({ text: s, en })
+  }
+  let i = 0
+  while (i < toks.length) {
+    if (kind[i] !== 'en') {
+      push(toks[i], false)
+      i++
+      continue
+    }
+    let j = i
+    for (let k = i + 1; k < toks.length && kind[k] !== 'ru'; k++) if (kind[k] === 'en') j = k
+    push(toks.slice(i, j + 1).join(''), true)
+    i = j + 1
+  }
+  return out
+}

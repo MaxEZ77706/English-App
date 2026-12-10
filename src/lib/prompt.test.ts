@@ -81,6 +81,7 @@ describe('buildVoicePrompt', () => {
     expect(a1).toContain('at most 2 short sentences')
     expect(a1).toContain('greet the student briefly in Russian')
     expect(buildVoicePrompt({ age: 60, level: 'A2' })).toContain('about half Russian, half English')
+    expect(buildVoicePrompt({ age: 60, level: 'A2' })).toContain('You are Anna')
   })
   it('advanced students get English, and every level adapts to confusion', () => {
     const b2 = buildVoicePrompt({ age: 40, level: 'B2' })
