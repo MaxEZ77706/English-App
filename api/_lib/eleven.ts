@@ -1,0 +1,33 @@
+// Вызовы ElevenLabs с сервера: ключ никогда не уходит в браузер.
+const BASE = 'https://api.elevenlabs.io'
+
+export const DEFAULT_VOICE_ID = 'EXAVITQu4vr4xnSDxMaL' // стандартный голос Sarah
+export const SESSION_SECONDS = 1800
+
+// Одноразовый пропуск для распознавания речи прямо из браузера (живёт 15 минут, расходуется при подключении).
+export async function createSttToken(apiKey: string): Promise<string> {
+  const res = await fetch(
+    `${BASE}/v1/single-use-token/realtime_scribe?max_session_duration_seconds=${SESSION_SECONDS}`,
+    { method: 'POST', headers: { 'xi-api-key': apiKey } },
+  )
+  if (!res.ok) throw new Error(`elevenlabs token ${res.status}`)
+  const data = (await res.json()) as { token?: unknown }
+  if (typeof data.token !== 'string' || !data.token) throw new Error('elevenlabs token missing')
+  return data.token
+}
+
+// Одно предложение учителя в mp3.
+export async function synthesize(apiKey: string, voiceId: string, text: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const res = await fetch(`${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream?output_format=mp3_44100_64`, {
+    method: 'POST',
+    headers: { 'xi-api-key': apiKey, 'Content-Type': 'application/json', Accept: 'audio/mpeg' },
+    body: JSON.stringify({
+      text,
+      model_id: 'eleven_flash_v2_5',
+      voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.9 },
+    }),
+    signal,
+  })
+  if (!res.ok) throw new Error(`elevenlabs tts ${res.status}`)
+  return res.arrayBuffer()
+}

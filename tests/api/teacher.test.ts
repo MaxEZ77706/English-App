@@ -1,0 +1,78 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createSttToken, synthesize } from '../../api/_lib/eleven'
+import { handleSttToken, handleTts } from '../../api/_lib/handler'
+
+const base = () => ({ accessCode: 'secret', limit: 2, counter: new Map<string, number>() })
+
+describe('handleSttToken', () => {
+  it('returns a token for a valid code', async () => {
+    const r = await handleSttToken({ code: 'secret' }, { ...base(), configured: true, createToken: async () => 'sutkn_1' })
+    expect(r).toEqual({ status: 200, json: { token: 'sutkn_1' } })
+  })
+  it('rejects a wrong code before touching ElevenLabs', async () => {
+    const createToken = vi.fn()
+    const r = await handleSttToken({ code: 'x' }, { ...base(), configured: true, createToken })
+    expect(r.status).toBe(401)
+    expect(createToken).not.toHaveBeenCalled()
+  })
+  it('returns 503 when the ElevenLabs key is not set', async () => {
+    const r = await handleSttToken({ code: 'secret' }, { ...base(), configured: false, createToken: vi.fn() })
+    expect(r).toEqual({ status: 503, json: { error: 'voice_not_configured' } })
+  })
+  it('applies the daily limit and maps upstream failures to 502', async () => {
+    const d = { ...base(), configured: true, createToken: async () => 't' }
+    await handleSttToken({ code: 'secret' }, d)
+    await handleSttToken({ code: 'secret' }, d)
+    expect((await handleSttToken({ code: 'secret' }, d)).status).toBe(429)
+    const fail = await handleSttToken(
+      { code: 'secret' },
+      { ...base(), configured: true, createToken: async () => { throw new Error('x') } },
+    )
+    expect(fail).toEqual({ status: 502, json: { error: 'upstream' } })
+  })
+})
+
+describe('handleTts', () => {
+  const audio = new Uint8Array([1, 2, 3]).buffer
+  it('returns audio for a sentence', async () => {
+    const synth = vi.fn(async () => audio)
+    const r = await handleTts({ code: 'secret', body: { text: ' Hello! ' } }, { ...base(), configured: true, synth })
+    expect(r.status).toBe(200)
+    expect(r.audio).toBe(audio)
+    expect(synth).toHaveBeenCalledWith('Hello!', undefined)
+  })
+  it('rejects empty or too long text', async () => {
+    for (const text of ['', ' ', 'a'.repeat(401), 5]) {
+      const r = await handleTts({ code: 'secret', body: { text } }, { ...base(), configured: true, synth: vi.fn() })
+      expect(r.status).toBe(400)
+    }
+  })
+  it('rejects a wrong code and an unconfigured server', async () => {
+    expect((await handleTts({ code: 'x', body: { text: 'hi' } }, { ...base(), configured: true, synth: vi.fn() })).status).toBe(401)
+    expect((await handleTts({ code: 'secret', body: { text: 'hi' } }, { ...base(), configured: false, synth: vi.fn() })).status).toBe(503)
+  })
+})
+
+describe('ElevenLabs calls', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  it('requests a realtime scribe token with the key in a header', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ token: 'sutkn_9' })))
+    vi.stubGlobal('fetch', f)
+    expect(await createSttToken('KEY')).toBe('sutkn_9')
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toContain('/v1/single-use-token/realtime_scribe?max_session_duration_seconds=1800')
+    expect((init.headers as Record<string, string>)['xi-api-key']).toBe('KEY')
+  })
+  it('synthesizes with the flash model and fails on HTTP errors', async () => {
+    const f = vi.fn(async () => new Response(new Uint8Array([7]), { status: 200 }))
+    vi.stubGlobal('fetch', f)
+    const buf = await synthesize('KEY', 'voice1', 'Привет! Hello.')
+    expect(new Uint8Array(buf)).toEqual(new Uint8Array([7]))
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toContain('/v1/text-to-speech/voice1/stream?output_format=mp3_44100_64')
+    expect(JSON.parse(init.body as string)).toMatchObject({ text: 'Привет! Hello.', model_id: 'eleven_flash_v2_5' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 401 })))
+    await expect(synthesize('KEY', 'v', 'hi')).rejects.toThrow()
+  })
+})

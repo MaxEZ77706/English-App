@@ -31,7 +31,7 @@ describe('runTalk', () => {
     await runTalk({ code: 'secret', body: talkBody }, talkDeps(stream), s)
     expect(s.log).toEqual(['begin', 'write Oh nice! ', 'write What did you buy?', 'end'])
     const [system, msgs] = stream.mock.calls[0]
-    expect(system).toContain('by voice')
+    expect(system).toContain('voice lesson')
     expect(msgs).toEqual(talkBody.messages)
   })
 

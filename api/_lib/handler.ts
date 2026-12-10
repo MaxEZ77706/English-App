@@ -160,3 +160,47 @@ export async function handleCheck(
     return { status: 502, json: { error: 'upstream' } }
   }
 }
+
+/* ---------- Голос учителя (ElevenLabs) ---------- */
+
+const MAX_TTS_CHARS = 400
+const voiceOff: Result = { status: 503, json: { error: 'voice_not_configured' } }
+
+export type SttDeps = BaseDeps & { configured: boolean; createToken: () => Promise<string> }
+
+export async function handleSttToken(req: { code: string | undefined }, deps: SttDeps): Promise<Result> {
+  const denied = gate(req.code, deps)
+  if (denied) return denied
+  if (!deps.configured) return voiceOff
+  const over = takeQuota('stt', req.code, deps)
+  if (over) return over
+  try {
+    return { status: 200, json: { token: await deps.createToken() } }
+  } catch {
+    return { status: 502, json: { error: 'upstream' } }
+  }
+}
+
+export type TtsDeps = BaseDeps & {
+  configured: boolean
+  synth: (text: string, signal?: AbortSignal) => Promise<ArrayBuffer>
+}
+export type TtsResult = Result & { audio?: ArrayBuffer }
+
+export async function handleTts(
+  req: { code: string | undefined; body: unknown; signal?: AbortSignal },
+  deps: TtsDeps,
+): Promise<TtsResult> {
+  const denied = gate(req.code, deps)
+  if (denied) return denied
+  if (!deps.configured) return voiceOff
+  const text = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>).text : undefined
+  if (typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_CHARS) return bad
+  const over = takeQuota('tts', req.code, deps)
+  if (over) return over
+  try {
+    return { status: 200, json: null, audio: await deps.synth(text.trim(), req.signal) }
+  } catch {
+    return { status: 502, json: { error: 'upstream' } }
+  }
+}

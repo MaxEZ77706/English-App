@@ -3,13 +3,22 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import type { ServerResponse } from 'node:http'
-import { handle, handleCheck, runTalk } from './api/_lib/handler.ts'
+import { DEFAULT_VOICE_ID, createSttToken, synthesize } from './api/_lib/eleven.ts'
+import { handle, handleCheck, handleSttToken, handleTts, runTalk } from './api/_lib/handler.ts'
 import { callCheck, callClaude, streamClaude } from './api/_lib/model.ts'
 
 // Только для `npm run dev`: отдаёт /api/chat, /api/check и /api/talk без Vercel CLI.
 // Переменные читаются из .env.local без префикса VITE_, поэтому в клиент не попадают.
 function devApi(env: Record<string, string>): Plugin {
-  const counters = { chat: new Map<string, number>(), check: new Map<string, number>(), talk: new Map<string, number>() }
+  const counters = {
+    chat: new Map<string, number>(),
+    check: new Map<string, number>(),
+    talk: new Map<string, number>(),
+    stt: new Map<string, number>(),
+    tts: new Map<string, number>(),
+  }
+  const elKey = env.ELEVENLABS_API_KEY ?? ''
+  const voice = env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID
   const base = (counter: Map<string, number>) => ({
     accessCode: env.ACCESS_CODE ?? '',
     limit: Number(env.DAILY_LIMIT) || 100,
@@ -53,6 +62,28 @@ function devApi(env: Record<string, string>): Plugin {
           { ...base(counters.check), callModel: (system, msgs) => callCheck(apiKey, system, msgs) },
         )
         sendJson(res, out.status, out.json)
+      })
+      route('/api/stt-token', async (code, _body, res) => {
+        const out = await handleSttToken(
+          { code },
+          { ...base(counters.stt), configured: !!elKey, createToken: () => createSttToken(elKey) },
+        )
+        sendJson(res, out.status, out.json)
+      })
+      route('/api/tts', async (code, body, res) => {
+        const ctrl = new AbortController()
+        res.on('close', () => {
+          if (!res.writableEnded) ctrl.abort()
+        })
+        const b = base(counters.tts)
+        const out = await handleTts(
+          { code, body, signal: ctrl.signal },
+          { ...b, limit: b.limit * 8, configured: !!elKey, synth: (text, signal) => synthesize(elKey, voice, text, signal) },
+        )
+        if (!out.audio) return sendJson(res, out.status, out.json)
+        res.statusCode = 200
+        res.setHeader('Content-Type', 'audio/mpeg')
+        res.end(Buffer.from(out.audio))
       })
       route('/api/talk', (code, body, res) => {
         const ctrl = new AbortController()
