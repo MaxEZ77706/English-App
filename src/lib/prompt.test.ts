@@ -71,3 +71,24 @@ describe('REPLY_SCHEMA', () => {
     expect(buildSystemPrompt({ age: 30, level: 'B1' })).toContain(JSON.stringify(REPLY_SCHEMA))
   })
 })
+
+import { buildVoicePrompt } from './prompt'
+
+describe('buildVoicePrompt', () => {
+  it('beginners get a mostly-Russian teacher with very short turns', () => {
+    const a1 = buildVoicePrompt({ age: 60, level: 'A1' })
+    expect(a1).toContain('Speak mostly Russian')
+    expect(a1).toContain('at most 2 short sentences')
+    expect(a1).toContain('greet the student briefly in Russian')
+    expect(buildVoicePrompt({ age: 60, level: 'A2' })).toContain('about half Russian, half English')
+  })
+  it('advanced students get English, and every level adapts to confusion', () => {
+    const b2 = buildVoicePrompt({ age: 40, level: 'B2' })
+    expect(b2).toContain('Speak natural English')
+    expect(b2).not.toContain('Speak mostly Russian')
+    expect(b2).not.toContain('greet the student briefly in Russian')
+    for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
+      expect(buildVoicePrompt({ age: 60, level })).toContain('use more Russian and simpler English')
+    }
+  })
+})
