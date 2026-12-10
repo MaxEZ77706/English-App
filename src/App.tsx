@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { loadCode, loadProfile, saveCode, saveProfile } from './lib/storage'
+import { clearCode, loadCode, loadProfile, saveCode, saveProfile } from './lib/storage'
 import type { Profile as ProfileData } from './lib/types'
 import Chat from './screens/Chat'
 import CodeScreen from './screens/CodeScreen'
@@ -13,14 +13,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'dict', label: 'Словарь' },
   { id: 'profile', label: 'Профиль' },
 ]
-
-function clearCode() {
-  try {
-    localStorage.removeItem('code')
-  } catch {
-    /* ignore */
-  }
-}
 
 export default function App() {
   const [code, setCode] = useState<string | null>(loadCode)

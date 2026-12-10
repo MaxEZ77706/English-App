@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import Chat from './Chat'
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const profile = { age: 60, level: 'A2' as const }
+const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+
+function mount(onBadCode = vi.fn()) {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Chat profile={profile} code="c" onBadCode={onBadCode} />))
+  return { el, onBadCode }
+}
+function typeMsg(el: HTMLElement, v: string) {
+  const ta = el.querySelector('textarea')!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(ta, v)
+    ta.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+}
+const sendClick = (el: HTMLElement) => act(() => (el.querySelector('button[type=submit]') as HTMLElement).click())
+
+beforeEach(() => {
+  localStorage.clear()
+  document.body.innerHTML = ''
+})
+afterEach(() => vi.unstubAllGlobals())
+
+test('empty state shows level starters; no mic without SpeechRecognition', () => {
+  const { el } = mount()
+  expect(el.textContent).toContain('Hello! How are you?')
+  expect(el.querySelector('[aria-label="Говорить"]')).toBeNull()
+})
+
+test('send -> bot reply, correction, word chip, persisted', async () => {
+  const raw = JSON.stringify({
+    reply: 'Nice! What do you cook?',
+    correction: { fixed: 'I like cooking.', explanation: 'Нужно -ing.' },
+    newWords: [{ word: 'cook', translation: 'готовить' }],
+  })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ raw }) }))
+  const { el } = mount()
+  typeMsg(el, 'I like cook')
+  sendClick(el)
+  await flush()
+  expect(el.textContent).toContain('Nice! What do you cook?')
+  expect(el.textContent).toContain('✏️ Лучше сказать:')
+  expect(el.textContent).toContain('I like cooking.')
+  expect(JSON.parse(localStorage.getItem('chat')!)).toHaveLength(2)
+  const chip = [...el.querySelectorAll('.chip')].find((c) => c.textContent?.includes('+ cook'))!
+  act(() => (chip as HTMLElement).click())
+  expect(el.textContent).toContain('✓ в словаре')
+  expect(JSON.parse(localStorage.getItem('words')!)[0].word).toBe('cook')
+})
+
+test('401 calls onBadCode', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'bad_code' }) }))
+  const { el, onBadCode } = mount()
+  typeMsg(el, 'Hi')
+  sendClick(el)
+  await flush()
+  expect(onBadCode).toHaveBeenCalled()
+})
+
+test('network error shows message and retry works', async () => {
+  const f = vi.fn().mockRejectedValueOnce(new TypeError('x')).mockResolvedValue({
+    ok: true, status: 200, json: async () => ({ raw: '{"reply":"Hi there","correction":null,"newWords":[]}' }),
+  })
+  vi.stubGlobal('fetch', f)
+  const { el } = mount()
+  typeMsg(el, 'Hello')
+  sendClick(el)
+  await flush()
+  expect(el.textContent).toContain('Нет соединения с интернетом')
+  expect(JSON.parse(localStorage.getItem('chat')!)).toHaveLength(1)
+  act(() => ([...el.querySelectorAll('button')].find((b) => b.textContent === 'Повторить') as HTMLElement).click())
+  await flush()
+  expect(el.textContent).toContain('Hi there')
+  expect(el.textContent).not.toContain('Нет соединения')
+})

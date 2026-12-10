@@ -52,3 +52,10 @@ export function loadCode(): string | null {
   return typeof c === 'string' ? c : null
 }
 export const saveCode = (c: string): void => write(K.code, c)
+export function clearCode(): void {
+  try {
+    localStorage.removeItem(K.code)
+  } catch {
+    /* ignore */
+  }
+}
