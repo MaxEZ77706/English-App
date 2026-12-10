@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#faf6ef"/>
+  <path fill="#0f5c63" d="M148 132h216a44 44 0 0 1 44 44v108a44 44 0 0 1-44 44H264l-70 56v-56h-46a44 44 0 0 1-44-44V176a44 44 0 0 1 44-44z"/>
+  <text x="256" y="262" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="700" font-size="124" fill="#faf6ef">En</text>
+</svg>

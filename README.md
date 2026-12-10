@@ -1,32 +1,52 @@
-# React + TypeScript + Vite
+# English с ИИ
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Приложение для практики английского. Вы переписываетесь с ИИ (Claude) на английском, он мягко исправляет ошибки и объясняет по-русски. Есть тренажёр слов: карточки для повторения. Работает в браузере и ставится на телефон как обычное приложение.
 
-Currently, two official plugins are available:
+## Как запустить у себя на компьютере
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Установите [Node.js](https://nodejs.org) (версия LTS).
+2. В папке проекта выполните: `npm install`
+3. Скопируйте файл `.env.example` в `.env.local` (`cp .env.example .env.local`) и заполните его:
+   - `ANTHROPIC_API_KEY` — ключ от Claude. Его создают на [console.anthropic.com](https://console.anthropic.com) в разделе API Keys.
+   - `ACCESS_CODE` — любой код доступа, который вы придумаете (его будут вводить в приложении).
+   - `DAILY_LIMIT` — сколько сообщений в сутки можно отправить с одним кодом, например `100`.
+4. Запустите: `npm run dev` и откройте адрес, который появится в терминале (обычно http://localhost:5173).
 
-## React Compiler
+> **Важно:** ключ `ANTHROPIC_API_KEY` нельзя никому показывать, отправлять в чат или выкладывать в интернет. Файл `.env.local` не попадает в git, не добавляйте его в репозиторий принудительно. Если ключ случайно стал известен, сразу удалите его в консоли Anthropic и создайте новый.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Как выложить в интернет (Vercel)
 
-## Expanding the Oxlint configuration
+1. Загрузите проект на GitHub (создайте репозиторий и сделайте `git push`).
+2. Зайдите на [vercel.com](https://vercel.com), войдите через GitHub и нажмите **Add New → Project**. Выберите ваш репозиторий (**Import**).
+3. Перед запуском откройте **Settings → Environment Variables** проекта и добавьте три переменные: `ANTHROPIC_API_KEY`, `ACCESS_CODE`, `DAILY_LIMIT` (значения те же, что в `.env.local`).
+4. Нажмите **Deploy**. Через минуту Vercel покажет адрес вида `https://название.vercel.app`.
+5. Если переменные вы добавили уже после первого деплоя, зайдите в **Deployments** и сделайте **Redeploy**, иначе они не подхватятся.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Как установить на телефон
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+- **iPhone (Safari):** откройте ссылку в Safari → кнопка **Поделиться** → **На экран «Домой»** → **Добавить**.
+- **Android (Chrome):** откройте ссылку в Chrome → меню (три точки) → **Установить приложение**.
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+После этого на телефоне появится значок «English».
+
+## Как дать доступ другому человеку
+
+Отправьте ему ссылку на приложение и код доступа (`ACCESS_CODE`). Код он вводит один раз при первом открытии. Чтобы закрыть доступ всем, смените `ACCESS_CODE` в настройках Vercel и сделайте Redeploy.
+
+## Сколько это стоит и как не потратить лишнего
+
+Приложение бесплатное, платить нужно только за запросы к Claude: при обычных занятиях это примерно несколько долларов в месяц.
+
+- `DAILY_LIMIT` ограничивает число сообщений в сутки на один код. Это главная защита от неожиданных трат.
+- Дополнительно зайдите в [консоль Anthropic](https://console.anthropic.com) и поставьте **месячный лимит расходов** (Spend limit / Billing). Тогда больше заданной суммы списано не будет.
+
+## Известные ограничения
+
+- Голосовой ввод через микрофон работает только в Chrome на Android. На iPhone нажмите на клавиатуре кнопку диктовки (значок микрофона) и говорите в текстовое поле.
+- Все ваши данные (переписка, слова, прогресс) хранятся только на вашем устройстве, в браузере. Если очистить данные сайта или сменить телефон, они пропадут, а на другом устройстве их не будет.
+- Без интернета приложение открывается, но общаться с ИИ нельзя.
+
+## Для разработчиков
+
+- `npm test` — тесты, `npm run build` — сборка, `npm run icons` — пересоздать PNG-иконки из `public/icon.svg`.
+- Серверная часть: `api/chat.ts` (Vercel Function). В `npm run dev` тот же обработчик подключён через плагин Vite.

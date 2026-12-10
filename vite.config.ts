@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 import { handle } from './api/handler.ts'
 import { callClaude } from './api/model.ts'
 
@@ -47,6 +48,32 @@ function devApi(env: Record<string, string>): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), devApi(loadEnv(mode, process.cwd(), ''))],
+  plugins: [
+    react(),
+    devApi(loadEnv(mode, process.cwd(), '')),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'English с ИИ',
+        short_name: 'English',
+        lang: 'ru',
+        start_url: '/',
+        display: 'standalone',
+        background_color: '#faf6ef',
+        theme_color: '#0f5c63',
+        icons: [
+          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      // Кэшируем только оболочку приложения; запросы к /api/* никогда не кэшируются.
+      workbox: {
+        navigateFallbackDenylist: [/^\/api\//],
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+      },
+    }),
+  ],
   test: { environment: 'jsdom' },
 }))
