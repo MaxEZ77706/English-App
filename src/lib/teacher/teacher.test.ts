@@ -1,0 +1,127 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createPlayer } from './player'
+import { openScribe, pcmToBase64, scribeUrl } from './scribe'
+
+describe('scribe', () => {
+  it('builds the realtime URL with mixed-language mode and silence commits', () => {
+    const u = new URL(scribeUrl('sutkn_1'))
+    expect(u.origin + u.pathname).toBe('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
+    expect(Object.fromEntries(u.searchParams)).toMatchObject({
+      model_id: 'scribe_v3_live',
+      token: 'sutkn_1',
+      audio_format: 'pcm_16000',
+      commit_strategy: 'vad',
+      multilang_mode: 'true',
+    })
+  })
+
+  it('encodes PCM as little-endian base64', () => {
+    expect(pcmToBase64(new Int16Array([1, -1]))).toBe(btoa(String.fromCharCode(1, 0, 255, 255)))
+  })
+
+  class FakeWS {
+    static OPEN = 1
+    static last: FakeWS
+    readyState = 0
+    sent: string[] = []
+    onmessage: ((e: { data: string }) => void) | null = null
+    onerror: (() => void) | null = null
+    onclose: (() => void) | null = null
+    url: string
+    constructor(url: string) { this.url = url; FakeWS.last = this }
+    send(d: string) { this.sent.push(d) }
+    close() { this.onclose?.() }
+    msg(o: unknown) { this.onmessage!({ data: JSON.stringify(o) }) }
+  }
+
+  it('routes transcripts and reports errors once; our own close is silent', () => {
+    const h = { onPartial: vi.fn(), onCommitted: vi.fn(), onError: vi.fn() }
+    const s = openScribe('t', h, FakeWS as unknown as typeof WebSocket)
+    const ws = FakeWS.last
+    s.send(new Int16Array(4)) // ещё не открыт — не отправляем
+    expect(ws.sent).toHaveLength(0)
+    ws.readyState = 1
+    s.send(new Int16Array([0, 0]))
+    expect(JSON.parse(ws.sent[0])).toEqual({ message_type: 'input_audio_chunk', audio_base_64: 'AAAAAA==', commit: false, sample_rate: 16000 })
+    ws.msg({ message_type: 'session_started', session_id: 'x' })
+    ws.msg({ message_type: 'partial_transcript', text: 'I want' })
+    ws.msg({ message_type: 'committed_transcript', text: 'I want купить пылесос' })
+    expect(h.onPartial).toHaveBeenCalledWith('I want')
+    expect(h.onCommitted).toHaveBeenCalledWith('I want купить пылесос')
+    ws.msg({ message_type: 'quota_exceeded', error: 'no' })
+    expect(h.onError).toHaveBeenCalledTimes(1)
+    expect(h.onError).toHaveBeenCalledWith('quota_exceeded')
+
+    const h2 = { onPartial: vi.fn(), onCommitted: vi.fn(), onError: vi.fn() }
+    openScribe('t', h2, FakeWS as unknown as typeof WebSocket).close()
+    expect(h2.onError).not.toHaveBeenCalled()
+  })
+})
+
+describe('player', () => {
+  function fakeCtx() {
+    const sources: { buffer: { duration: number; id: string }; onended: (() => void) | null; started: boolean; stopped: boolean }[] = []
+    const ctx = {
+      decodeAudioData: async (b: ArrayBuffer) => ({ duration: 1, id: new TextDecoder().decode(b) }),
+      createBufferSource: () => {
+        const s = { buffer: null as never, onended: null, started: false, stopped: false, connect() {}, start() { s.started = true }, stop() { s.stopped = true } }
+        sources.push(s)
+        return s
+      },
+      destination: {},
+    }
+    return { ctx: ctx as unknown as AudioContext, sources }
+  }
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+
+  it('plays sentences in order even if later audio arrives first', async () => {
+    const { ctx, sources } = fakeCtx()
+    const resolvers: Record<string, () => void> = {}
+    const fetchAudio = (t: string) =>
+      new Promise<ArrayBuffer>((r) => { resolvers[t] = () => r(new TextEncoder().encode(t).buffer as ArrayBuffer) })
+    const p = createPlayer(ctx, fetchAudio, vi.fn())
+    p.say('One.')
+    p.say('Two.')
+    const done = vi.fn()
+    p.whenDone(done)
+    resolvers['Two.']()
+    await tick()
+    expect(sources).toHaveLength(0)
+    resolvers['One.']()
+    await tick()
+    expect(sources.map((s) => s.buffer.id)).toEqual(['One.'])
+    sources[0].onended!()
+    await tick(); await tick()
+    expect(sources.map((s) => s.buffer.id)).toEqual(['One.', 'Two.'])
+    expect(done).not.toHaveBeenCalled()
+    sources[1].onended!()
+    await tick()
+    expect(done).toHaveBeenCalled()
+  })
+
+  it('stop aborts pending audio and silences the current sentence', async () => {
+    const { ctx, sources } = fakeCtx()
+    const signals: AbortSignal[] = []
+    const p = createPlayer(ctx, async (t, s) => { signals.push(s); return new TextEncoder().encode(t).buffer as ArrayBuffer }, vi.fn())
+    p.say('One.')
+    p.say('Two.')
+    await tick(); await tick()
+    p.stop()
+    expect(sources[0].stopped).toBe(true)
+    expect(signals.every((s) => s.aborted)).toBe(true)
+    const done = vi.fn()
+    p.whenDone(done)
+    expect(done).toHaveBeenCalled()
+  })
+
+  it('reports a failed sentence and keeps going', async () => {
+    const { ctx, sources } = fakeCtx()
+    const onError = vi.fn()
+    const p = createPlayer(ctx, async (t) => { if (t === 'Bad.') throw new Error('limit'); return new TextEncoder().encode(t).buffer as ArrayBuffer }, onError)
+    p.say('Bad.')
+    p.say('Good.')
+    await tick(); await tick(); await tick()
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(sources.map((s) => s.buffer.id)).toEqual(['Good.'])
+  })
+})

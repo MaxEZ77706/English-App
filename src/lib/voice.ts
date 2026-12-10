@@ -18,8 +18,11 @@ export function splitSentences(buf: string): { done: string[]; rest: string } {
   return { done, rest: buf.slice(i) }
 }
 
-function errorFor(status: number): ChatError {
+export type VoiceError = ChatError | 'voice_off'
+
+function errorFor(status: number): VoiceError {
   if (status === 401) return 'bad_code'
+  if (status === 503) return 'voice_off'
   if (status === 429) return 'limit'
   if (status === 400) return 'too_long'
   return 'server'
@@ -81,4 +84,16 @@ export async function checkPhrase(code: string, profile: Profile, text: string, 
   const res = await post('/api/check', code, { profile, text: text.slice(0, 500) }, signal)
   const data = (await res.json()) as { raw?: unknown }
   return typeof data.raw === 'string' ? parseCheck(data.raw) : null
+}
+
+export async function getSttToken(code: string): Promise<string> {
+  const res = await post('/api/stt-token', code, {})
+  const data = (await res.json()) as { token?: unknown }
+  if (typeof data.token !== 'string') throw new Error('server')
+  return data.token
+}
+
+export async function fetchTts(code: string, text: string, signal?: AbortSignal): Promise<ArrayBuffer> {
+  const res = await post('/api/tts', code, { text: text.slice(0, 400) }, signal)
+  return res.arrayBuffer()
 }

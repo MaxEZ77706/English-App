@@ -1,0 +1,94 @@
+// Голос учителя: предложения запрашиваются сразу и параллельно, а играют строго по очереди.
+
+export type Player = {
+  say(text: string): void
+  // cb — когда всё сказанное доиграно (сразу, если очередь пуста).
+  whenDone(cb: () => void): void
+  stop(): void
+}
+
+export function createPlayer(
+  ctx: AudioContext,
+  fetchAudio: (text: string, signal: AbortSignal) => Promise<ArrayBuffer>,
+  onError: (e: unknown) => void,
+): Player {
+  let queue: Promise<AudioBuffer | null>[] = []
+  let ctrls: AbortController[] = []
+  let playing = false
+  let epoch = 0
+  let done: (() => void) | null = null
+  let current: AudioBufferSourceNode | null = null
+
+  const settle = () => {
+    if (playing || queue.length > 0 || !done) return
+    const cb = done
+    done = null
+    cb()
+  }
+
+  const play = (buf: AudioBuffer) =>
+    new Promise<void>((resolve) => {
+      const src = ctx.createBufferSource()
+      src.buffer = buf
+      src.connect(ctx.destination)
+      current = src
+      // Страховка: если onended не придёт, продолжаем по таймеру.
+      const t = setTimeout(finish, buf.duration * 1000 + 1500)
+      function finish() {
+        clearTimeout(t)
+        if (current === src) current = null
+        resolve()
+      }
+      src.onended = finish
+      src.start()
+    })
+
+  async function pump(my: number) {
+    playing = true
+    while (queue.length > 0) {
+      const buf = await queue[0]
+      if (my !== epoch) return
+      queue.shift()
+      if (buf) await play(buf)
+      if (my !== epoch) return
+    }
+    playing = false
+    settle()
+  }
+
+  return {
+    say(text) {
+      if (!text.trim()) return
+      const my = epoch
+      const ctrl = new AbortController()
+      ctrls.push(ctrl)
+      queue.push(
+        fetchAudio(text, ctrl.signal)
+          .then((data) => ctx.decodeAudioData(data))
+          .catch((e) => {
+            if (my === epoch && !ctrl.signal.aborted) onError(e)
+            return null
+          }),
+      )
+      if (!playing) void pump(my)
+    },
+    whenDone(cb) {
+      done = cb
+      settle()
+    },
+    stop() {
+      epoch++
+      ctrls.forEach((c) => c.abort())
+      ctrls = []
+      queue = []
+      playing = false
+      done = null
+      try {
+        current?.stop()
+      } catch {
+        /* ignore */
+      }
+      current = null
+    },
+  }
+}

@@ -1,34 +1,61 @@
 import { useEffect, useRef, useState } from 'react'
-import type { ChatError } from '../lib/api'
-import type { Correction } from '../lib/prompt'
-import { afterSpeechQuiet, canListen, createSpeaker, isIOS, listenPhrase, type Speaker } from '../lib/speech'
+import { LESSON_START, type Correction } from '../lib/prompt'
+import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
+import { createPlayer, type Player } from '../lib/teacher/player'
+import { openScribe, type Scribe, type ScribeHandlers } from '../lib/teacher/scribe'
 import type { Profile } from '../lib/types'
-import { checkPhrase, splitSentences, talk, type Turn } from '../lib/voice'
+import { checkPhrase, fetchTts, getSttToken, splitSentences, talk, type Turn, type VoiceError } from '../lib/voice'
 
 type Item = {
   id: number
   role: 'user' | 'assistant'
   text: string
-  // undefined — ещё проверяем, null — ошибок нет.
-  correction?: Correction | null
+  hidden?: boolean // служебная реплика, открывающая урок
+  correction?: Correction | null // undefined — ещё проверяем, null — ошибок нет
 }
 
-type Phase = 'idle' | 'listening' | 'thinking' | 'speaking'
+type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 
 const SILENCE_MS = 60_000
-const SESSION_MS = 30 * 60_000 // длинная сессия — повод отдохнуть и защита от «телефон слушает телевизор»
+const SESSION_MS = 30 * 60_000
+const AFTER_SPEECH_MS = 300
+const LONG_LESSON = 'Урок длился 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.'
 
 const STATUS: Record<Exclude<Phase, 'idle'>, string> = {
-  listening: '🎙 Слушаю… говорите по-английски',
-  thinking: 'Думаю…',
-  speaking: '🔊 Говорю…',
+  connecting: 'Подключаюсь…',
+  listening: '🎙 Слушаю… говорите',
+  thinking: 'Учитель думает…',
+  speaking: '🔊 Учитель говорит…',
 }
 
-const ERRORS: Record<Exclude<ChatError, 'bad_code'>, string> = {
-  limit: 'На сегодня лимит разговоров исчерпан, приходите завтра',
-  network: 'Нет соединения с интернетом',
-  too_long: 'Разговор получился слишком длинным. Нажмите «Новый разговор».',
-  server: 'Не удалось получить ответ. Попробуйте начать снова.',
+const ERRORS: Record<Exclude<VoiceError, 'bad_code'>, string> = {
+  limit: 'На сегодня лимит занятий исчерпан, приходите завтра.',
+  network: 'Нет соединения с интернетом.',
+  too_long: 'Урок получился слишком длинным. Нажмите «Новый урок».',
+  server: 'Не удалось связаться с учителем. Попробуйте начать урок снова.',
+  voice_off: 'Голосовой учитель ещё не настроен (нет ключа ElevenLabs на сервере).',
+}
+
+export type VoiceDeps = {
+  createContext(): AudioContext
+  startMic(ctx: AudioContext): Promise<Mic>
+  openScribe(token: string, h: ScribeHandlers): Scribe
+  createPlayer(
+    ctx: AudioContext,
+    fetchAudio: (t: string, s: AbortSignal) => Promise<ArrayBuffer>,
+    onError: (e: unknown) => void,
+  ): Player
+  getSttToken(code: string): Promise<string>
+  supported(): boolean
+}
+
+const realDeps: VoiceDeps = {
+  createContext: () => new AudioContext(),
+  startMic,
+  openScribe: (token, h) => openScribe(token, h),
+  createPlayer,
+  getSttToken,
+  supported: micSupported,
 }
 
 export default function Voice({
@@ -36,11 +63,13 @@ export default function Voice({
   code,
   onBadCode,
   active = true,
+  deps = realDeps,
 }: {
   profile: Profile
   code: string
   onBadCode: () => void
   active?: boolean
+  deps?: VoiceDeps
 }) {
   const [items, setItems] = useState<Item[]>([])
   const [phase, setPhase] = useState<Phase>('idle')
@@ -48,45 +77,47 @@ export default function Voice({
   const [notice, setNotice] = useState<string | null>(null)
 
   const itemsRef = useRef<Item[]>([])
-  const genRef = useRef(0) // меняется при «Перебить» и «Закончить»: старые колбэки молча выходят
+  const phaseRef = useRef<Phase>('idle')
+  const sessionRef = useRef(0) // меняется при «Закончить»: колбэки старого урока молча выходят
+  const turnRef = useRef(0) // меняется при «Перебить»: старый ответ молча выходит
   const runningRef = useRef(false)
   const lastHeardRef = useRef(0)
-  const nextId = useRef(1)
-  const speakerRef = useRef<Speaker | null>(null)
-  const recRef = useRef<{ stop(): void } | null>(null)
-  const abortRef = useRef<AbortController | null>(null)
-  const phaseRef = useRef<Phase>('idle')
   const startedAtRef = useRef(0)
+  const nextId = useRef(1)
+  const ctxRef = useRef<AudioContext | null>(null)
+  const micRef = useRef<Mic | null>(null)
+  const scribeRef = useRef<Scribe | null>(null)
+  const playerRef = useRef<Player | null>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const watchRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined)
-  const waitRef = useRef<(() => void) | null>(null)
   const wakeRef = useRef<{ release(): Promise<void> } | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
-
-  const supported = canListen() && !isIOS()
 
   const setAll = (next: Item[]) => {
     itemsRef.current = next
     setItems(next)
   }
+  const patch = (id: number, p: Partial<Item>) =>
+    setAll(itemsRef.current.map((it) => (it.id === id ? { ...it, ...p } : it)))
   const go = (p: Phase) => {
     phaseRef.current = p
     setPhase(p)
   }
-  const patch = (id: number, p: Partial<Item>) =>
-    setAll(itemsRef.current.map((it) => (it.id === id ? { ...it, ...p } : it)))
+  const dropEmptyBot = () => setAll(itemsRef.current.filter((it) => it.role === 'user' || it.text.trim()))
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [items, interim, phase])
 
-  // Ушли с вкладки — разговор останавливается.
   useEffect(() => {
     if (!active) stopAll()
   }, [active])
+
   useEffect(() => {
     const onVis = () => {
       if (document.hidden && runningRef.current) {
-        stopAll('Разговор остановлен: приложение было свёрнуто или экран погас. Нажмите «Начать разговор», чтобы продолжить.')
+        stopAll('Урок остановлен: приложение было свёрнуто или экран погас. Нажмите «Начать урок», чтобы продолжить.')
       }
     }
     document.addEventListener('visibilitychange', onVis)
@@ -96,32 +127,39 @@ export default function Voice({
     }
   }, [])
 
-  function cutCurrent() {
-    genRef.current++
+  function cutTurn() {
+    turnRef.current++
     abortRef.current?.abort()
     abortRef.current = null
-    recRef.current?.stop()
-    recRef.current = null
-    speakerRef.current?.stop()
-    waitRef.current?.()
-    waitRef.current = null
+    playerRef.current?.stop()
+    clearTimeout(timerRef.current)
+    micRef.current?.setMuted(true)
     setInterim('')
   }
 
   function stopAll(message: string | null = null) {
+    const wasRunning = runningRef.current
     runningRef.current = false
-    cutCurrent()
+    sessionRef.current++
+    cutTurn()
+    scribeRef.current?.close()
+    scribeRef.current = null
+    micRef.current?.stop()
+    micRef.current = null
+    playerRef.current = null
+    void ctxRef.current?.close?.().catch(() => {})
+    ctxRef.current = null
     clearInterval(watchRef.current)
     watchRef.current = undefined
     void wakeRef.current?.release().catch(() => {})
     wakeRef.current = null
-    setAll(itemsRef.current.filter((it) => it.role === 'user' || it.text.trim()))
+    if (wasRunning) dropEmptyBot()
     go('idle')
     if (message) setNotice(message)
   }
 
   function fail(e: unknown) {
-    const err = (e instanceof Error ? e.message : 'server') as ChatError
+    const err = (e instanceof Error ? e.message : 'server') as VoiceError
     if (err === 'bad_code') {
       stopAll()
       onBadCode()
@@ -130,39 +168,25 @@ export default function Voice({
     stopAll(ERRORS[err] ?? ERRORS.server)
   }
 
-  function listen() {
-    if (!runningRef.current) return
-    const g = genRef.current
-    go('listening')
-    setInterim('')
-    recRef.current = listenPhrase({
-      onInterim: (t) => {
-        if (g === genRef.current) setInterim(t)
-      },
-      onEnd: (text, error) => {
-        if (g !== genRef.current || !runningRef.current) return
-        recRef.current = null
-        setInterim('')
-        if (error === 'not-allowed' || error === 'service-not-allowed') {
-          return stopAll('Разрешите приложению доступ к микрофону и нажмите «Начать разговор» снова.')
-        }
-        if (error === 'network') return stopAll(ERRORS.network)
-        if (error) return stopAll('Микрофон сейчас занят или недоступен. Попробуйте начать разговор снова.')
-        if (!text) {
-          if (Date.now() - lastHeardRef.current > SILENCE_MS) {
-            return stopAll('Разговор остановлен: вас долго не было слышно.')
-          }
-          return listen()
-        }
-        lastHeardRef.current = Date.now()
-        void answer(text)
-      },
-    })
+  // Учитель договорил — небольшая пауза, чтобы динамик затих, и снова слушаем.
+  function listenAgain() {
+    const turn = turnRef.current
+    clearTimeout(timerRef.current)
+    timerRef.current = setTimeout(() => {
+      if (turn !== turnRef.current || !runningRef.current) return
+      lastHeardRef.current = Date.now()
+      setInterim('')
+      go('listening')
+      micRef.current?.setMuted(false)
+    }, AFTER_SPEECH_MS)
   }
 
-  async function answer(text: string) {
-    const g = genRef.current
-    const userItem: Item = { id: nextId.current++, role: 'user', text }
+  async function answer(text: string | null) {
+    const turn = turnRef.current
+    const userItem: Item =
+      text === null
+        ? { id: nextId.current++, role: 'user', text: LESSON_START, hidden: true }
+        : { id: nextId.current++, role: 'user', text }
     const history: Turn[] = [...itemsRef.current, userItem]
       .filter((it) => it.text.trim())
       .map((it) => ({ role: it.role, text: it.text }))
@@ -170,15 +194,18 @@ export default function Voice({
     setAll([...itemsRef.current, userItem, botItem])
     go('thinking')
 
-    // Проверка идёт параллельно и не задерживает ответ.
-    checkPhrase(code, profile, text).then(
-      (c) => patch(userItem.id, { correction: c }),
-      () => patch(userItem.id, { correction: null }),
-    )
+    if (text !== null) {
+      // Проверка идёт параллельно и не задерживает ответ.
+      checkPhrase(code, profile, text).then(
+        (c) => patch(userItem.id, { correction: c }),
+        () => patch(userItem.id, { correction: null }),
+      )
+    }
 
     const ctrl = new AbortController()
     abortRef.current = ctrl
-    const speaker = speakerRef.current!
+    const player = playerRef.current
+    if (!player) return
     let buf = ''
     let shown = ''
     try {
@@ -187,119 +214,168 @@ export default function Voice({
         profile,
         history,
         (chunk) => {
-          if (g !== genRef.current) return
+          if (turn !== turnRef.current) return
           shown += chunk
           patch(botItem.id, { text: shown })
           const { done, rest } = splitSentences(buf + chunk)
           buf = rest
           for (const s of done) {
-            speaker.say(s)
+            player.say(s)
             go('speaking')
           }
         },
         ctrl.signal,
       )
     } catch (e) {
-      if (g !== genRef.current) return
-      if (!shown) setAll(itemsRef.current.filter((it) => it.id !== botItem.id))
+      if (turn !== turnRef.current) return
       return fail(e)
     }
-    if (g !== genRef.current) return
+    if (turn !== turnRef.current) return
     abortRef.current = null
     if (buf.trim()) {
-      speaker.say(buf.trim())
+      player.say(buf.trim())
       go('speaking')
     }
-    speaker.whenDone(() => {
-      if (g === genRef.current) listenAfterSpeech()
+    player.whenDone(() => {
+      if (turn === turnRef.current) listenAgain()
     })
   }
 
-  // Микрофон включаем, только когда динамик точно замолчал, иначе ИИ услышит сам себя.
-  function listenAfterSpeech() {
-    const g = genRef.current
-    waitRef.current = afterSpeechQuiet(() => {
-      waitRef.current = null
-      if (g === genRef.current) listen()
-    })
-  }
-
-  function start() {
+  async function start() {
     setNotice(null)
     runningRef.current = true
-    lastHeardRef.current = Date.now()
-    startedAtRef.current = Date.now()
-    speakerRef.current ??= createSpeaker()
-    // Экран не гаснет, пока идёт разговор (если браузер это умеет).
-    const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } }).wakeLock
+    const session = ++sessionRef.current
+    const stale = () => session !== sessionRef.current
+    // Звук создаём прямо в нажатии: иначе телефон (особенно iPhone) не даст его включить.
+    const ctx = deps.createContext()
+    ctxRef.current = ctx
+    void ctx.resume?.().catch(() => {})
+    go('connecting')
+
+    const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } })
+      .wakeLock
     wl?.request('screen').then(
       (l) => {
-        if (runningRef.current) wakeRef.current = l
+        if (!stale()) wakeRef.current = l
         else void l.release().catch(() => {})
       },
       () => {},
     )
-    // Сторож: тишина и слишком длинная сессия останавливают разговор, даже если распознавание «зависло».
+
+    let token: string
+    try {
+      token = await deps.getSttToken(code)
+    } catch (e) {
+      if (!stale()) fail(e)
+      return
+    }
+    if (stale()) return
+    let mic: Mic
+    try {
+      mic = await deps.startMic(ctx)
+    } catch (e) {
+      if (stale()) return
+      const denied = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+      return stopAll(
+        denied
+          ? 'Разрешите приложению доступ к микрофону и нажмите «Начать урок» снова.'
+          : 'Не удалось включить микрофон. Проверьте, что он не занят другим приложением.',
+      )
+    }
+    if (stale()) return mic.stop()
+    micRef.current = mic
+
+    scribeRef.current = deps.openScribe(token, {
+      onPartial: (t) => {
+        if (stale() || phaseRef.current !== 'listening' || !t.trim()) return
+        lastHeardRef.current = Date.now()
+        setInterim(t)
+      },
+      onCommitted: (t) => {
+        if (stale() || phaseRef.current !== 'listening' || !t.trim()) return
+        lastHeardRef.current = Date.now()
+        setInterim('')
+        micRef.current?.setMuted(true)
+        void answer(t.trim())
+      },
+      onError: (kind) => {
+        if (stale()) return
+        if (kind === 'session_time_limit_exceeded') return stopAll(LONG_LESSON)
+        if (kind === 'quota_exceeded' || kind === 'auth_error' || kind === 'unaccepted_terms') {
+          return stopAll('Сервис распознавания речи сейчас недоступен (проверьте тариф и ключ ElevenLabs).')
+        }
+        stopAll('Связь прервалась. Нажмите «Начать урок», чтобы продолжить.')
+      },
+    })
+    mic.onChunk((pcm) => scribeRef.current?.send(pcm))
+    playerRef.current = deps.createPlayer(ctx, (t, s) => fetchTts(code, t, s), (e) => {
+      if (!stale()) fail(e)
+    })
+
+    startedAtRef.current = Date.now()
+    lastHeardRef.current = Date.now()
     clearInterval(watchRef.current)
     watchRef.current = setInterval(() => {
       if (!runningRef.current) return
-      if (Date.now() - startedAtRef.current > SESSION_MS) {
-        return stopAll('Вы говорили 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.')
-      }
-      if (phaseRef.current === 'listening' && Date.now() - lastHeardRef.current > SILENCE_MS + 10_000) {
-        stopAll('Разговор остановлен: вас долго не было слышно.')
+      if (Date.now() - startedAtRef.current > SESSION_MS) return stopAll(LONG_LESSON)
+      if (phaseRef.current === 'listening' && Date.now() - lastHeardRef.current > SILENCE_MS) {
+        stopAll('Урок остановлен: вас долго не было слышно.')
       }
     }, 5000)
-    listen()
+
+    // Урок начинает учитель.
+    void answer(null)
   }
 
-  // Обрываем ответ на полуслове и сразу слушаем.
   function interrupt() {
     if (!runningRef.current) return
-    cutCurrent()
-    setAll(itemsRef.current.filter((it) => it.role === 'user' || it.text.trim()))
-    lastHeardRef.current = Date.now()
-    go('listening')
-    listenAfterSpeech()
+    cutTurn()
+    dropEmptyBot()
+    listenAgain()
   }
 
   function clear() {
-    if (items.length > 0 && !window.confirm('Начать новый разговор? Этот разговор исчезнет с экрана.')) return
+    if (items.length > 0 && !window.confirm('Начать новый урок? Этот разговор исчезнет с экрана.')) return
     setAll([])
     setNotice(null)
   }
 
-  if (!supported) {
+  if (!deps.supported()) {
     return (
       <div className="screen">
-        <h1>Голос</h1>
-        <p>Голосовой режим работает в Chrome на Android.</p>
-        <p className="hint">На этом устройстве можно заниматься во вкладке «Чат»: писать сообщения и слушать ответы кнопкой 🔊.</p>
+        <h1>Урок</h1>
+        <p>На этом устройстве голосовой урок не работает: браузер не даёт доступ к микрофону.</p>
+        <p className="hint">
+          Обновите браузер или откройте приложение в Chrome или Safari. Пока можно заниматься во вкладке «Чат».
+        </p>
       </div>
     )
   }
 
   const running = phase !== 'idle'
+  const visible = items.filter((it) => !it.hidden)
 
   return (
     <div className="chat">
       <div className="chat-head">
-        <h1>Голос</h1>
-        {!running && items.length > 0 && (
+        <h1>Урок</h1>
+        {!running && visible.length > 0 && (
           <button type="button" className="chat-new" onClick={clear}>
-            Новый разговор
+            Новый урок
           </button>
         )}
       </div>
 
       <div className="chat-list" aria-live="polite">
-        {items.length === 0 && !running && (
+        {visible.length === 0 && !running && (
           <div className="chat-empty">
-            <p>Нажмите кнопку и скажите что-нибудь по-английски, например: «Hello! How are you?»</p>
-            <p>Когда закончите фразу, просто замолчите: ИИ ответит голосом. Исправления появятся на экране.</p>
+            <p>Учитель поздоровается и начнёт урок. Отвечайте голосом по-английски.</p>
+            <p>
+              Не знаете слово — скажите его по-русски, учитель подскажет. Закончили фразу — просто помолчите секунду.
+            </p>
           </div>
         )}
-        {items.map((it) =>
+        {visible.map((it) =>
           it.role === 'user' ? (
             <div key={it.id} className="msg user">
               <div className="bubble">{it.text}</div>
@@ -315,7 +391,7 @@ export default function Voice({
             <div key={it.id} className="msg bot">
               <div className="bubble">
                 {it.text || (
-                  <span className="typing" aria-label="ИИ думает">
+                  <span className="typing" aria-label="Учитель думает">
                     <span />
                     <span />
                     <span />
@@ -330,7 +406,11 @@ export default function Voice({
             <div className="bubble">{interim}</div>
           </div>
         )}
-        {notice && <div className="chat-error"><p>{notice}</p></div>}
+        {notice && (
+          <div className="chat-error">
+            <p>{notice}</p>
+          </div>
+        )}
         <div ref={endRef} />
       </div>
 
@@ -341,7 +421,7 @@ export default function Voice({
               {STATUS[phase]}
             </div>
             <div className="composer-row">
-              {phase !== 'listening' && (
+              {(phase === 'speaking' || phase === 'thinking') && (
                 <button type="button" className="send-btn" onClick={interrupt}>
                   Перебить
                 </button>
@@ -352,8 +432,8 @@ export default function Voice({
             </div>
           </>
         ) : (
-          <button type="button" className="btn voice-start" onClick={start}>
-            🎙 Начать разговор
+          <button type="button" className="btn voice-start" onClick={() => void start()}>
+            🎙 Начать урок
           </button>
         )}
       </div>

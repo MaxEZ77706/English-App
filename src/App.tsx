@@ -10,7 +10,7 @@ import Voice from './screens/Voice'
 
 type Tab = 'voice' | 'chat' | 'dict' | 'profile'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'voice', label: 'Голос' },
+  { id: 'voice', label: 'Урок' },
   { id: 'chat', label: 'Чат' },
   { id: 'dict', label: 'Словарь' },
   { id: 'profile', label: 'Профиль' },

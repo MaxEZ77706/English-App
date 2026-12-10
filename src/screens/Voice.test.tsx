@@ -2,69 +2,67 @@
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import Voice from './Voice'
+import type { Mic } from '../lib/teacher/mic'
+import type { Player } from '../lib/teacher/player'
+import type { ScribeHandlers } from '../lib/teacher/scribe'
+import Voice, { type VoiceDeps } from './Voice'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const profile = { age: 60, level: 'A2' as const }
-const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
-const flush = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0)) })
+const wait = (ms = 0) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
+const flush = async () => { for (let i = 0; i < 6; i++) await wait() }
 
-type FakeRec = {
-  onresult: ((e: unknown) => void) | null
-  onerror: ((e: unknown) => void) | null
-  onend: (() => void) | null
-  started: boolean
-  aborted: boolean
-}
-let recs: FakeRec[] = []
-let spoken: { text: string; onend: (() => void) | null }[] = []
-let cancels = 0
-
-function installSpeech() {
-  recs = []
-  spoken = []
-  cancels = 0
-  class Rec {
-    lang = ''
-    interimResults = false
-    continuous = false
-    maxAlternatives = 1
-    onresult: FakeRec['onresult'] = null
-    onerror: FakeRec['onerror'] = null
-    onend: FakeRec['onend'] = null
-    started = false
-    aborted = false
-    constructor() { recs.push(this) }
-    start() { this.started = true }
-    abort() { this.aborted = true }
-  }
-  class Utter {
-    text: string
-    lang = ''
-    rate = 1
-    voice: unknown = null
-    onend: (() => void) | null = null
-    onerror: (() => void) | null = null
-    constructor(t: string) { this.text = t }
-  }
-  vi.stubGlobal('webkitSpeechRecognition', Rec)
-  vi.stubGlobal('SpeechSynthesisUtterance', Utter)
-  vi.stubGlobal('speechSynthesis', {
-    speak: (u: Utter) => spoken.push(u),
-    cancel: () => { cancels++ },
-    getVoices: () => [],
-  })
+type Fake = {
+  deps: VoiceDeps
+  scribe: () => ScribeHandlers
+  said: string[]
+  finishSpeech: () => void
+  mic: { muted: boolean; stopped: boolean; sent: number }
+  scribeClosed: () => boolean
+  playerErr: () => (e: unknown) => void
 }
 
-// Пользователь сказал фразу и замолчал.
-function say(text: string) {
-  const r = recs[recs.length - 1]
-  const result = Object.assign([{ transcript: text }], { isFinal: true })
-  act(() => {
-    r.onresult!({ results: [result] })
-    r.onend!()
-  })
+function fakes(over: Partial<VoiceDeps> = {}): Fake {
+  let handlers: ScribeHandlers
+  let closed = false
+  let doneCb: (() => void) | null = null
+  let onErr: (e: unknown) => void = () => {}
+  const said: string[] = []
+  const mic = { muted: true, stopped: false, sent: 0 }
+  const deps: VoiceDeps = {
+    createContext: () => ({ resume: async () => {}, close: async () => {} }) as unknown as AudioContext,
+    startMic: async () =>
+      ({
+        onChunk: () => {},
+        setMuted: (m: boolean) => { mic.muted = m },
+        stop: () => { mic.stopped = true },
+      }) as Mic,
+    openScribe: (_t, h) => {
+      handlers = h
+      return { send: () => { mic.sent++ }, close: () => { closed = true } }
+    },
+    createPlayer: (_ctx, _f, e) => {
+      onErr = e
+      return {
+        say: (t: string) => said.push(t),
+        whenDone: (cb: () => void) => { doneCb = cb },
+        stop: () => { doneCb = null },
+      } as Player
+    },
+    getSttToken: async () => 'sutkn',
+    supported: () => true,
+    ...over,
+  }
+  return {
+    deps,
+    scribe: () => handlers,
+    said,
+    finishSpeech: () => act(() => { const cb = doneCb; doneCb = null; cb?.() }),
+    mic,
+    scribeClosed: () => closed,
+    playerErr: () => onErr,
+  }
 }
 
 function streamRes(parts: string[]) {
@@ -72,10 +70,23 @@ function streamRes(parts: string[]) {
   return new Response(new ReadableStream({ start(c) { parts.forEach((p) => c.enqueue(enc.encode(p))); c.close() } }))
 }
 
-function mountVoice(onBadCode = vi.fn()) {
+let talkReplies: string[][] = []
+let fetchMock: ReturnType<typeof vi.fn>
+function stubServer(check = '{"correction":null}') {
+  fetchMock = vi.fn(async (url: string) => {
+    if (url === '/api/check') return new Response(JSON.stringify({ raw: check }))
+    if (url === '/api/talk') return streamRes(talkReplies.shift() ?? ['OK.'])
+    return new Response('{}', { status: 404 })
+  })
+  vi.stubGlobal('fetch', fetchMock)
+}
+const talkBodies = () =>
+  fetchMock.mock.calls.filter((c) => c[0] === '/api/talk').map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string))
+
+function mountVoice(deps: VoiceDeps, onBadCode = vi.fn()) {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  act(() => createRoot(el).render(<Voice profile={profile} code="c" onBadCode={onBadCode} />))
+  act(() => createRoot(el).render(<Voice profile={profile} code="c" onBadCode={onBadCode} deps={deps} />))
   return el
 }
 const click = (el: HTMLElement, label: string) =>
@@ -83,145 +94,130 @@ const click = (el: HTMLElement, label: string) =>
 
 beforeEach(() => {
   document.body.innerHTML = ''
-  installSpeech()
+  talkReplies = []
 })
 afterEach(() => vi.unstubAllGlobals())
 
-test('without speech recognition it explains that voice mode needs Chrome on Android', () => {
-  vi.stubGlobal('webkitSpeechRecognition', undefined)
-  const el = mountVoice()
-  expect(el.textContent).toContain('Голосовой режим работает в Chrome на Android')
+test('explains when the browser has no microphone support', () => {
+  const f = fakes({ supported: () => false })
+  const el = mountVoice(f.deps)
+  expect(el.textContent).toContain('голосовой урок не работает')
 })
 
-test('full turn: hear phrase, show correction, speak reply by sentences, listen again', async () => {
-  const fetchMock = vi.fn(async (url: string) =>
-    url === '/api/check'
-      ? new Response(JSON.stringify({ raw: JSON.stringify({ correction: { fixed: 'Yesterday I went to the shop.', explanation: 'Прошедшее время: went.' } }) }))
-      : streamRes(['Oh nice! What did ', 'you buy?']),
-  )
-  vi.stubGlobal('fetch', fetchMock)
-  const el = mountVoice()
-  click(el, 'Начать разговор')
-  expect(recs).toHaveLength(1)
+test('teacher opens the lesson, then a mixed Russian/English phrase gets a spoken answer and a card', async () => {
+  talkReplies = [['Hello! Today we talk about shopping. ', 'What do you want to buy?'], ['«Пылесос» is "vacuum cleaner". ', 'Say: I want to buy a vacuum cleaner.']]
+  stubServer(JSON.stringify({ correction: { fixed: 'I want to buy a vacuum cleaner.', explanation: 'Пылесос — vacuum cleaner.' } }))
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+
+  // Урок открывает учитель; служебная реплика не видна.
+  expect(talkBodies()[0].messages[0].content).toContain('joined the voice lesson')
+  expect(el.textContent).not.toContain('joined the voice lesson')
+  expect(f.said).toEqual(['Hello!', 'Today we talk about shopping.', 'What do you want to buy?'])
+  expect(f.mic.muted).toBe(true) // пока учитель говорит, микрофон молчит
+  expect(el.textContent).toContain('Учитель говорит')
+
+  f.finishSpeech()
+  await wait(350)
+  expect(f.mic.muted).toBe(false)
   expect(el.textContent).toContain('Слушаю')
 
-  say('yesterday I go to shop')
+  act(() => f.scribe().onPartial('I want to buy как это'))
+  expect(el.textContent).toContain('I want to buy как это')
+  act(() => f.scribe().onCommitted('I want to buy, как это, пылесос'))
+  expect(f.mic.muted).toBe(true)
   await flush()
 
-  expect(el.textContent).toContain('yesterday I go to shop')
-  expect(el.textContent).toContain('Yesterday I went to the shop.')
-  expect(el.textContent).toContain('Oh nice! What did you buy?')
-  expect(spoken.map((u) => u.text)).toEqual(['Oh nice!', 'What did you buy?'])
-  const talkBody = JSON.parse((fetchMock.mock.calls.find((c) => c[0] === '/api/talk') as unknown as [string, RequestInit])[1].body as string)
-  expect(talkBody.messages).toEqual([{ role: 'user', content: 'yesterday I go to shop' }])
-
-  // Пока ИИ говорит, микрофон не включается.
-  expect(recs).toHaveLength(1)
-  expect(el.textContent).toContain('Говорю')
-  act(() => spoken.forEach((u) => u.onend!()))
-  expect(recs).toHaveLength(1) // небольшая пауза, чтобы микрофон не услышал хвост фразы
-  await wait(400)
-  expect(recs).toHaveLength(2)
-  expect(el.textContent).toContain('Слушаю')
+  expect(el.textContent).toContain('I want to buy a vacuum cleaner.')
+  expect(el.textContent).toContain('Пылесос — vacuum cleaner.')
+  expect(f.said.slice(3)).toEqual(['«Пылесос» is "vacuum cleaner".', 'Say: I want to buy a vacuum cleaner.'])
+  const second = talkBodies()[1].messages
+  expect(second[0].role).toBe('user')
+  expect(second.at(-1)).toEqual({ role: 'user', content: 'I want to buy, как это, пылесос' })
 })
 
-test('if speech never reports the end, the mic still comes back', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-    url === '/api/check' ? new Response(JSON.stringify({ raw: '{"correction":null}' })) : streamRes(['Hi! How are you?']),
-  ))
-  const el = mountVoice()
-  click(el, 'Начать разговор')
-  say('hello')
+test('transcripts that arrive while the teacher speaks are ignored', async () => {
+  stubServer()
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
   await flush()
-  expect(el.textContent).toContain('Говорю')
-  await wait(1700) // onend не пришёл; сторож считает речь законченной
-  expect(recs).toHaveLength(2)
+  act(() => f.scribe().onCommitted('echo of the teacher'))
+  await flush()
+  expect(el.textContent).not.toContain('echo of the teacher')
+  expect(talkBodies()).toHaveLength(1)
 })
 
-test('interrupt stops speech and listens again; finish stops everything', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-    url === '/api/check' ? new Response(JSON.stringify({ raw: '{"correction":null}' })) : streamRes(['Hello there. How are you?']),
-  ))
-  const el = mountVoice()
-  click(el, 'Начать разговор')
-  say('hello')
+test('interrupt stops the teacher and listens; finish releases mic and connection', async () => {
+  talkReplies = [['Hello there. How are you today?']]
+  stubServer()
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
   await flush()
-  expect(el.textContent).toContain('Говорю')
   click(el, 'Перебить')
-  expect(cancels).toBeGreaterThan(0)
-  await wait(400)
-  expect(recs).toHaveLength(2)
-  // Старые фразы, договорённые после «Перебить», не включают микрофон ещё раз.
-  act(() => spoken.forEach((u) => u.onend!()))
-  expect(recs).toHaveLength(2)
-
+  await wait(350)
+  expect(f.mic.muted).toBe(false)
+  expect(el.textContent).toContain('Слушаю')
   click(el, 'Закончить')
-  expect(recs[1].aborted).toBe(true)
-  expect(el.textContent).toContain('Начать разговор')
+  expect(f.mic.stopped).toBe(true)
+  expect(f.scribeClosed()).toBe(true)
+  expect(el.textContent).toContain('Начать урок')
 })
 
-test('silence keeps listening; a 401 sends the user back to the code screen', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 401 })))
+test('microphone permission denied is explained', async () => {
+  stubServer()
+  const f = fakes({ startMic: async () => { throw new DOMException('no', 'NotAllowedError') } })
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  expect(el.textContent).toContain('доступ к микрофону')
+  expect(el.textContent).toContain('Начать урок')
+})
+
+test('missing ElevenLabs key and wrong access code are handled', async () => {
+  const f = fakes({ getSttToken: async () => { throw new Error('voice_off') } })
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  expect(el.textContent).toContain('не настроен')
+
   const onBadCode = vi.fn()
-  const el = mountVoice(onBadCode)
-  click(el, 'Начать разговор')
-  act(() => recs[0].onend!()) // тишина
-  expect(recs).toHaveLength(2)
-  say('hello')
+  const g = fakes({ getSttToken: async () => { throw new Error('bad_code') } })
+  mountVoice(g.deps, onBadCode)
+  click(document.body.lastElementChild as HTMLElement, 'Начать урок')
   await flush()
   expect(onBadCode).toHaveBeenCalled()
-  expect(el.textContent).toContain('Начать разговор')
 })
 
-test('daily limit is explained and the conversation stops', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 429 })))
-  const el = mountVoice()
-  click(el, 'Начать разговор')
-  say('hello')
+test('a broken recognition connection or a voice failure stops the lesson with a message', async () => {
+  stubServer()
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
   await flush()
-  expect(el.textContent).toContain('лимит разговоров исчерпан')
-  expect(el.textContent).toContain('Начать разговор')
+  act(() => f.scribe().onError('closed'))
+  expect(el.textContent).toContain('Связь прервалась')
+
+  const g = fakes()
+  const el2 = mountVoice(g.deps)
+  click(el2, 'Начать урок')
+  await flush()
+  act(() => g.playerErr()(new Error('limit')))
+  expect(el2.textContent).toContain('лимит занятий исчерпан')
 })
 
-test('microphone permission denied is explained', () => {
-  const el = mountVoice()
-  click(el, 'Начать разговор')
-  act(() => {
-    recs[0].onerror!({ error: 'not-allowed' })
-    recs[0].onend!()
-  })
-  expect(el.textContent).toContain('доступ к микрофону')
-})
-
-test('a microphone failure stops with a message instead of restarting in a loop', () => {
-  const el = mountVoice()
-  click(el, 'Начать разговор')
-  act(() => {
-    recs[0].onerror!({ error: 'audio-capture' })
-    recs[0].onend!()
-  })
-  expect(recs).toHaveLength(1)
-  expect(el.textContent).toContain('Микрофон сейчас занят')
-})
-
-test('hiding the app stops the conversation', () => {
-  const el = mountVoice()
-  click(el, 'Начать разговор')
+test('hiding the app stops the lesson', async () => {
+  stubServer()
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
   act(() => document.dispatchEvent(new Event('visibilitychange')))
   Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
-  expect(recs[0].aborted).toBe(true)
+  expect(f.mic.stopped).toBe(true)
   expect(el.textContent).toContain('экран погас')
-})
-
-test('finishing while the AI is thinking removes the empty bubble', async () => {
-  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
-  const el = mountVoice()
-  click(el, 'Начать разговор')
-  say('hello')
-  await flush()
-  expect(el.querySelector('.typing')).not.toBeNull()
-  click(el, 'Закончить')
-  expect(el.querySelector('.typing')).toBeNull()
-  expect(el.textContent).toContain('hello')
 })
