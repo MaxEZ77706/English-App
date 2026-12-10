@@ -1,13 +1,16 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { buildSystemPrompt } from '../../src/lib/prompt.js'
+import { buildCheckPrompt, buildSystemPrompt, buildVoicePrompt } from '../../src/lib/prompt.js'
 import type { Level, Profile } from '../../src/lib/types.js'
 
 export type ChatMsg = { role: 'user' | 'assistant'; content: string }
 
-export type Deps = {
+export type BaseDeps = {
   accessCode: string
   limit: number
   counter: Map<string, number>
+}
+
+export type Deps = BaseDeps & {
   callModel: (system: string, msgs: ChatMsg[]) => Promise<string>
 }
 
@@ -19,6 +22,7 @@ const MAX_MESSAGES = 20
 const MAX_USER_CHARS = 2000
 const MAX_ASSISTANT_CHARS = 4000
 const MAX_TOTAL_CHARS = 16000
+const MAX_CHECK_CHARS = 500
 
 function sameCode(a: string | undefined, b: string): boolean {
   const h = (v: string) => createHash('sha256').update(v).digest()
@@ -27,13 +31,19 @@ function sameCode(a: string | undefined, b: string): boolean {
 
 const bad: Result = { status: 400, json: { error: 'bad_request' } }
 
-function parseBody(body: unknown): { profile: Profile; messages: ChatMsg[] } | null {
-  if (typeof body !== 'object' || body === null) return null
-  const { profile, messages } = body as Record<string, unknown>
+function parseProfile(profile: unknown): Profile | null {
   if (typeof profile !== 'object' || profile === null) return null
   const { age, level } = profile as Record<string, unknown>
   if (typeof age !== 'number' || !Number.isFinite(age)) return null
   if (typeof level !== 'string' || !LEVELS.includes(level as Level)) return null
+  return { age, level: level as Level }
+}
+
+function parseBody(body: unknown): { profile: Profile; messages: ChatMsg[] } | null {
+  if (typeof body !== 'object' || body === null) return null
+  const { messages } = body as Record<string, unknown>
+  const profile = parseProfile((body as Record<string, unknown>).profile)
+  if (!profile) return null
   if (!Array.isArray(messages) || messages.length === 0) return null
   for (const m of messages) {
     if (typeof m !== 'object' || m === null) return null
@@ -50,26 +60,101 @@ function parseBody(body: unknown): { profile: Profile; messages: ChatMsg[] } | n
   while (kept.length > 1 && total(kept) > MAX_TOTAL_CHARS) kept = kept.slice(1)
   // Диалог должен начинаться с реплики пользователя.
   while (kept.length > 0 && kept[0].role !== 'user') kept = kept.slice(1)
-  return { profile: { age, level: level as Level }, messages: kept }
+  return { profile, messages: kept }
+}
+
+// Код и дневной лимит; null — можно продолжать. Лимит у каждого вида запросов свой.
+function gate(code: string | undefined, deps: BaseDeps): Result | null {
+  if (!deps.accessCode) return { status: 500, json: { error: 'not_configured' } }
+  if (!sameCode(code, deps.accessCode)) return { status: 401, json: { error: 'bad_code' } }
+  return null
+}
+
+function takeQuota(kind: string, code: string | undefined, deps: BaseDeps): Result | null {
+  const key = `${kind}|${code}|${new Date().toISOString().slice(0, 10)}`
+  const used = deps.counter.get(key) ?? 0
+  if (used >= deps.limit) return { status: 429, json: { error: 'limit' } }
+  deps.counter.set(key, used + 1)
+  return null
 }
 
 export async function handle(
   req: { code: string | undefined; body: unknown },
   deps: Deps,
 ): Promise<Result> {
-  if (!deps.accessCode) return { status: 500, json: { error: 'not_configured' } }
-  if (!sameCode(req.code, deps.accessCode)) return { status: 401, json: { error: 'bad_code' } }
-
+  const denied = gate(req.code, deps)
+  if (denied) return denied
   const parsed = parseBody(req.body)
   if (!parsed) return bad
-
-  const key = `${req.code}|${new Date().toISOString().slice(0, 10)}`
-  const used = deps.counter.get(key) ?? 0
-  if (used >= deps.limit) return { status: 429, json: { error: 'limit' } }
-  deps.counter.set(key, used + 1)
+  const over = takeQuota('chat', req.code, deps)
+  if (over) return over
 
   try {
     const raw = await deps.callModel(buildSystemPrompt(parsed.profile), parsed.messages)
+    return { status: 200, json: { raw } }
+  } catch {
+    return { status: 502, json: { error: 'upstream' } }
+  }
+}
+
+/* ---------- Голосовой режим ---------- */
+
+export type Sink = {
+  json(status: number, body: unknown): void
+  begin(): void
+  write(text: string): void
+  end(): void
+}
+
+export type TalkDeps = BaseDeps & {
+  stream: (system: string, msgs: ChatMsg[], onText: (t: string) => void) => Promise<void>
+}
+
+// Потоковая реплика. Ошибка до первого текста — 502; после — поток просто заканчивается.
+export async function runTalk(
+  req: { code: string | undefined; body: unknown },
+  deps: TalkDeps,
+  sink: Sink,
+): Promise<void> {
+  const denied = gate(req.code, deps)
+  if (denied) return sink.json(denied.status, denied.json)
+  const parsed = parseBody(req.body)
+  if (!parsed) return sink.json(bad.status, bad.json)
+  const over = takeQuota('talk', req.code, deps)
+  if (over) return sink.json(over.status, over.json)
+
+  let started = false
+  try {
+    await deps.stream(buildVoicePrompt(parsed.profile), parsed.messages, (t) => {
+      if (!t) return
+      if (!started) {
+        started = true
+        sink.begin()
+      }
+      sink.write(t)
+    })
+  } catch {
+    /* ниже */
+  }
+  if (!started) return sink.json(502, { error: 'upstream' })
+  sink.end()
+}
+
+export async function handleCheck(
+  req: { code: string | undefined; body: unknown },
+  deps: Deps,
+): Promise<Result> {
+  const denied = gate(req.code, deps)
+  if (denied) return denied
+  if (typeof req.body !== 'object' || req.body === null) return bad
+  const { text } = req.body as Record<string, unknown>
+  const profile = parseProfile((req.body as Record<string, unknown>).profile)
+  if (!profile || typeof text !== 'string' || !text.trim() || text.length > MAX_CHECK_CHARS) return bad
+  const over = takeQuota('check', req.code, deps)
+  if (over) return over
+
+  try {
+    const raw = await deps.callModel(buildCheckPrompt(profile), [{ role: 'user', content: text }])
     return { status: 200, json: { raw } }
   } catch {
     return { status: 502, json: { error: 'upstream' } }

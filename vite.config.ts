@@ -2,48 +2,82 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { handle } from './api/_lib/handler.ts'
-import { callClaude } from './api/_lib/model.ts'
+import type { ServerResponse } from 'node:http'
+import { handle, handleCheck, runTalk } from './api/_lib/handler.ts'
+import { callCheck, callClaude, streamClaude } from './api/_lib/model.ts'
 
-// Только для `npm run dev`: отдаёт POST /api/chat без Vercel CLI.
+// Только для `npm run dev`: отдаёт /api/chat, /api/check и /api/talk без Vercel CLI.
 // Переменные читаются из .env.local без префикса VITE_, поэтому в клиент не попадают.
 function devApi(env: Record<string, string>): Plugin {
-  const counter = new Map<string, number>()
+  const counters = { chat: new Map<string, number>(), check: new Map<string, number>(), talk: new Map<string, number>() }
+  const base = (counter: Map<string, number>) => ({
+    accessCode: env.ACCESS_CODE ?? '',
+    limit: Number(env.DAILY_LIMIT) || 100,
+    counter,
+  })
+  const apiKey = env.ANTHROPIC_API_KEY ?? ''
   return {
-    name: 'dev-api-chat',
+    name: 'dev-api',
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use('/api/chat', (req, res) => {
-        const send = (status: number, json: unknown) => {
-          res.statusCode = status
-          res.setHeader('Content-Type', 'application/json')
-          res.end(JSON.stringify(json))
-        }
-        if (req.method !== 'POST') return send(405, { error: 'method_not_allowed' })
-        let data = ''
-        req.on('data', (c) => (data += c))
-        req.on('end', async () => {
-          let body: unknown
-          try {
-            body = JSON.parse(data)
-          } catch {
-            body = undefined
-          }
-          const header = req.headers['x-access-code']
-          const out = await handle(
-            { code: Array.isArray(header) ? header[0] : header, body },
-            {
-              accessCode: env.ACCESS_CODE ?? '',
-              limit: Number(env.DAILY_LIMIT) || 100,
-              counter,
-              callModel: (system, msgs) => callClaude(env.ANTHROPIC_API_KEY ?? '', system, msgs),
-            },
-          )
-          send(out.status, out.json)
+      const route = (
+        path: string,
+        run: (code: string | undefined, body: unknown, res: ServerResponse) => Promise<void>,
+      ) =>
+        server.middlewares.use(path, (req, res) => {
+          if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' })
+          let data = ''
+          req.on('data', (c) => (data += c))
+          req.on('end', async () => {
+            let body: unknown
+            try {
+              body = JSON.parse(data)
+            } catch {
+              body = undefined
+            }
+            const header = req.headers['x-access-code']
+            await run(Array.isArray(header) ? header[0] : header, body, res)
+          })
         })
+
+      route('/api/chat', async (code, body, res) => {
+        const out = await handle(
+          { code, body },
+          { ...base(counters.chat), callModel: (system, msgs) => callClaude(apiKey, system, msgs) },
+        )
+        sendJson(res, out.status, out.json)
       })
+      route('/api/check', async (code, body, res) => {
+        const out = await handleCheck(
+          { code, body },
+          { ...base(counters.check), callModel: (system, msgs) => callCheck(apiKey, system, msgs) },
+        )
+        sendJson(res, out.status, out.json)
+      })
+      route('/api/talk', (code, body, res) =>
+        runTalk(
+          { code, body },
+          { ...base(counters.talk), stream: (system, msgs, onText) => streamClaude(apiKey, system, msgs, onText) },
+          {
+            json: (status, b) => sendJson(res, status, b),
+            begin: () => {
+              res.statusCode = 200
+              res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+              res.setHeader('Cache-Control', 'no-store')
+            },
+            write: (t) => res.write(t),
+            end: () => res.end(),
+          },
+        ),
+      )
     },
   }
+}
+
+function sendJson(res: ServerResponse, status: number, json: unknown) {
+  res.statusCode = status
+  res.setHeader('Content-Type', 'application/json')
+  res.end(JSON.stringify(json))
 }
 
 // https://vite.dev/config/

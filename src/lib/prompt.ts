@@ -115,3 +115,72 @@ export function parseReply(raw: string): ParsedReply {
 
   return { reply: o.reply, correction, newWords }
 }
+
+/* ---------- Голосовой режим ---------- */
+
+export type Correction = { fixed: string; explanation: string }
+
+export const CHECK_SCHEMA = {
+  type: 'object',
+  properties: {
+    correction: {
+      anyOf: [
+        {
+          type: 'object',
+          properties: { fixed: { type: 'string' }, explanation: { type: 'string' } },
+          required: ['fixed', 'explanation'],
+          additionalProperties: false,
+        },
+        { type: 'null' },
+      ],
+    },
+  },
+  required: ['correction'],
+  additionalProperties: false,
+} as const
+
+// Реплика собеседника в голосовом режиме: только простой текст, который будет озвучен.
+export function buildVoicePrompt(p: Profile): string {
+  return `You are a warm, patient English conversation partner talking with the user by voice, like a phone call. The user is ${p.age} years old and their English level is ${p.level} (CEFR).
+
+Rules:
+- Reply in spoken English simplified to the ${p.level} level.
+- Keep every reply very short: 1-2 short sentences. Let the user do most of the talking.
+- End with a simple, friendly question to keep the conversation going.
+- Adapt topics and tone to a ${p.age}-year-old person.
+- Plain text only: no emoji, no lists, no markdown, no stage directions. Everything you write will be read aloud.
+- Do not correct the user's mistakes yourself: corrections are shown separately on the screen. Just keep talking naturally.
+- The user's words come from speech recognition, so they may have no punctuation or contain small recognition errors. Understand the intended meaning.
+- If the user speaks Russian, reply briefly in simple English and gently encourage them to try in English.`
+}
+
+// Проверка одной произнесённой фразы.
+export function buildCheckPrompt(p: Profile): string {
+  const russian = p.level === 'A1' || p.level === 'A2'
+  const explainLang = russian
+    ? 'Write the explanation по-русски (in Russian): one short, kind sentence.'
+    : 'Write the explanation in English: one short sentence.'
+  return `You check one spoken English phrase from a learner (age ${p.age}, level ${p.level}). The phrase comes from speech recognition.
+
+- Correct only real grammar or word-choice mistakes.
+- Ignore punctuation, capitalisation and spelling: speech recognition decides those, not the learner.
+- If the phrase is fine, or it is not in English, "correction" must be null.
+- Otherwise "fixed" is the whole phrase said correctly and naturally, at the learner's level.
+- ${explainLang}
+
+Respond with ONLY a JSON object matching this JSON Schema:
+${JSON.stringify(CHECK_SCHEMA)}`
+}
+
+export function parseCheck(raw: string): Correction | null {
+  try {
+    const o = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) as { correction?: unknown }
+    const c = o.correction as { fixed?: unknown; explanation?: unknown } | null | undefined
+    if (c && typeof c === 'object' && isStr(c.fixed) && isStr(c.explanation) && c.fixed.trim()) {
+      return { fixed: c.fixed, explanation: c.explanation }
+    }
+  } catch {
+    /* ниже */
+  }
+  return null
+}
