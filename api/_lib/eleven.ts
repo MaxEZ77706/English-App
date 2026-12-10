@@ -4,6 +4,13 @@ const BASE = 'https://api.elevenlabs.io'
 export const DEFAULT_VOICE_ID = 'EXAVITQu4vr4xnSDxMaL' // стандартный голос Sarah
 export const SESSION_SECONDS = 1800
 
+// Голос говорит на чужом языке со своим родным акцентом, поэтому русские куски можно озвучивать
+// отдельным русским голосом (ELEVENLABS_VOICE_ID_RU). Без него всё читает основной голос.
+export function pickVoice(env: { ELEVENLABS_VOICE_ID?: string; ELEVENLABS_VOICE_ID_RU?: string }, lang?: 'ru' | 'en'): string {
+  const main = env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID
+  return lang === 'ru' && env.ELEVENLABS_VOICE_ID_RU ? env.ELEVENLABS_VOICE_ID_RU : main
+}
+
 // Одноразовый пропуск для распознавания речи прямо из браузера (живёт 15 минут, расходуется при подключении).
 export async function createSttToken(apiKey: string): Promise<string> {
   const res = await fetch(

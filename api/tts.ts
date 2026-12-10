@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { DEFAULT_VOICE_ID, synthesize } from './_lib/eleven.js'
+import { pickVoice, synthesize } from './_lib/eleven.js'
 import { handleTts } from './_lib/handler.js'
 
 const counter = new Map<string, number>()
@@ -12,7 +12,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const header = req.headers['x-access-code']
   const key = process.env.ELEVENLABS_API_KEY ?? ''
-  const voice = process.env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID
   const ctrl = new AbortController()
   res.on('close', () => {
     if (!res.writableEnded) ctrl.abort()
@@ -25,7 +24,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       limit: (Number(process.env.DAILY_LIMIT) || 100) * 12,
       counter,
       configured: !!key,
-      synth: (text, signal, lang) => synthesize(key, voice, text, signal, lang),
+      synth: (text, signal, lang) => synthesize(key, pickVoice(process.env, lang), text, signal, lang),
     },
   )
   res.setHeader('Cache-Control', 'no-store')

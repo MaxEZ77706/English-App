@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import type { ServerResponse } from 'node:http'
-import { DEFAULT_VOICE_ID, createSttToken, synthesize } from './api/_lib/eleven.ts'
+import { createSttToken, pickVoice, synthesize } from './api/_lib/eleven.ts'
 import { handle, handleCheck, handleSttToken, handleTts, runTalk } from './api/_lib/handler.ts'
 import { callCheck, callClaude, streamClaude } from './api/_lib/model.ts'
 
@@ -18,7 +18,6 @@ function devApi(env: Record<string, string>): Plugin {
     tts: new Map<string, number>(),
   }
   const elKey = env.ELEVENLABS_API_KEY ?? ''
-  const voice = env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID
   const base = (counter: Map<string, number>) => ({
     accessCode: env.ACCESS_CODE ?? '',
     limit: Number(env.DAILY_LIMIT) || 100,
@@ -78,7 +77,7 @@ function devApi(env: Record<string, string>): Plugin {
         const b = base(counters.tts)
         const out = await handleTts(
           { code, body, signal: ctrl.signal },
-          { ...b, limit: b.limit * 12, configured: !!elKey, synth: (text, signal, lang) => synthesize(elKey, voice, text, signal, lang) },
+          { ...b, limit: b.limit * 12, configured: !!elKey, synth: (text, signal, lang) => synthesize(elKey, pickVoice(env, lang), text, signal, lang) },
         )
         if (!out.audio) return sendJson(res, out.status, out.json)
         res.statusCode = 200

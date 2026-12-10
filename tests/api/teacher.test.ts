@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSttToken, synthesize } from '../../api/_lib/eleven'
+import { DEFAULT_VOICE_ID, createSttToken, pickVoice, synthesize } from '../../api/_lib/eleven'
 import { handleSttToken, handleTts } from '../../api/_lib/handler'
 
 const base = () => ({ accessCode: 'secret', limit: 2, counter: new Map<string, number>() })
@@ -94,5 +94,16 @@ describe('language enforcement', () => {
     await handleTts({ code: 'secret', body: { text: 'Привет', lang: 'ru' } }, { ...base(), configured: true, synth })
     await handleTts({ code: 'secret', body: { text: 'Hi', lang: 'fr' } }, { ...base(), configured: true, synth })
     expect(synth.mock.calls.map((c) => (c as unknown[])[2])).toEqual(['ru', undefined])
+  })
+})
+
+describe('voice per language', () => {
+  it('uses the Russian voice only for Russian parts when it is set', () => {
+    expect(pickVoice({}, 'ru')).toBe(DEFAULT_VOICE_ID)
+    expect(pickVoice({ ELEVENLABS_VOICE_ID: 'main' }, 'ru')).toBe('main')
+    const env = { ELEVENLABS_VOICE_ID: 'main', ELEVENLABS_VOICE_ID_RU: 'rus' }
+    expect(pickVoice(env, 'ru')).toBe('rus')
+    expect(pickVoice(env, 'en')).toBe('main')
+    expect(pickVoice(env)).toBe('main')
   })
 })
