@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { buildSystemPrompt } from '../src/lib/prompt.js'
 import type { Level, Profile } from '../src/lib/types.js'
 
@@ -14,6 +15,13 @@ export type Result = { status: number; json: unknown }
 
 const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2']
 const MAX_MESSAGES = 20
+const MAX_MESSAGE_CHARS = 2000
+const MAX_TOTAL_CHARS = 16000
+
+function sameCode(a: string | undefined, b: string): boolean {
+  const h = (v: string) => createHash('sha256').update(v).digest()
+  return timingSafeEqual(h(a ?? ''), h(b)) && a !== undefined
+}
 
 const bad: Result = { status: 400, json: { error: 'bad_request' } }
 
@@ -29,12 +37,13 @@ function parseBody(body: unknown): { profile: Profile; messages: ChatMsg[] } | n
     if (typeof m !== 'object' || m === null) return null
     const { role, content } = m as Record<string, unknown>
     if (role !== 'user' && role !== 'assistant') return null
-    if (typeof content !== 'string') return null
+    if (typeof content !== 'string' || content.length > MAX_MESSAGE_CHARS) return null
   }
   const all = (messages as ChatMsg[]).map((m) => ({ role: m.role, content: m.content }))
   if (all[all.length - 1].role !== 'user') return null
   let kept = all.slice(-MAX_MESSAGES)
   while (kept.length > 0 && kept[0].role !== 'user') kept = kept.slice(1)
+  if (kept.reduce((n, m) => n + m.content.length, 0) > MAX_TOTAL_CHARS) return null
   return { profile: { age, level: level as Level }, messages: kept }
 }
 
@@ -43,7 +52,7 @@ export async function handle(
   deps: Deps,
 ): Promise<Result> {
   if (!deps.accessCode) return { status: 500, json: { error: 'not_configured' } }
-  if (req.code !== deps.accessCode) return { status: 401, json: { error: 'bad_code' } }
+  if (!sameCode(req.code, deps.accessCode)) return { status: 401, json: { error: 'bad_code' } }
 
   const parsed = parseBody(req.body)
   if (!parsed) return bad

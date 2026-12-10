@@ -82,6 +82,24 @@ describe('handle', () => {
     expect(msgs.at(-1).content).toBe('last')
   })
 
+  it('rejects a message over 2000 chars but accepts exactly 2000', async () => {
+    const mk = (n: number) => ({ profile, messages: [{ role: 'user', content: 'a'.repeat(n) }] })
+    expect((await handle({ code: 'secret', body: mk(2000) }, deps())).status).toBe(200)
+    expect((await handle({ code: 'secret', body: mk(2001) }, deps())).status).toBe(400)
+  })
+
+  it('rejects when kept messages exceed 16000 chars total', async () => {
+    const mk = (n: number) => ({
+      profile,
+      messages: Array.from({ length: n }, (_, i) => ({
+        role: i % 2 === 0 ? 'user' : 'assistant',
+        content: 'a'.repeat(2000),
+      })),
+    })
+    expect((await handle({ code: 'secret', body: mk(9) }, deps())).status).toBe(400) // 9*2000=18000
+    expect((await handle({ code: 'secret', body: mk(7) }, deps())).status).toBe(200) // 14000
+  })
+
   it('returns 502 upstream when model throws, without leaking details', async () => {
     const d = deps({
       callModel: vi.fn(async () => {
