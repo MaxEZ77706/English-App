@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { clearCode, loadCode, loadProfile, saveCode, saveProfile } from './lib/storage'
 import type { Profile as ProfileData } from './lib/types'
+import Icon, { type IconName } from './components/Icon'
 import Chat from './screens/Chat'
 import CodeScreen from './screens/CodeScreen'
 import Dictionary from './screens/Dictionary'
@@ -9,11 +10,11 @@ import Profile from './screens/Profile'
 import Voice from './screens/Voice'
 
 type Tab = 'voice' | 'chat' | 'dict' | 'profile'
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'voice', label: 'Урок' },
-  { id: 'chat', label: 'Чат' },
-  { id: 'dict', label: 'Словарь' },
-  { id: 'profile', label: 'Профиль' },
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'voice', label: 'Урок', icon: 'call' },
+  { id: 'chat', label: 'Чат', icon: 'chat' },
+  { id: 'dict', label: 'Словарь', icon: 'book' },
+  { id: 'profile', label: 'Профиль', icon: 'user' },
 ]
 
 export default function App() {
@@ -86,6 +87,9 @@ export default function App() {
               aria-current={tab === t.id ? 'page' : undefined}
               onClick={() => setTab(t.id)}
             >
+              <span className="tab-icon">
+                <Icon name={t.icon} />
+              </span>
               {t.label}
             </button>
           ))}

@@ -1,3 +1,4 @@
+import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { LEVEL_WORDS } from '../data/words'
 import { speak } from '../lib/speech'
@@ -176,7 +177,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
           <div className="flash-word">
             {card.word}
             <button type="button" className="speak" aria-label="Прослушать" onClick={() => speak(card.word)}>
-              🔊
+              <Icon name="speaker" size={26} />
             </button>
           </div>
           {session.revealed && <div className="flash-tr">{card.translation}</div>}
@@ -218,7 +219,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
         <button type="button" className="btn" disabled={due.length === 0} onClick={startReview}>
           Повторить ({Math.min(due.length, SESSION_SIZE)})
         </button>
-        {due.length === 0 && <p className="hint dict-done">На сегодня всё повторено 🎉</p>}
+        {due.length === 0 && <p className="hint dict-done">На сегодня всё повторено</p>}
       </div>
 
       <input
@@ -236,13 +237,20 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
             <div className="word-main">
               <div className="word-en">{w.word}</div>
               <div className="word-ru">{w.translation}</div>
-              <div className="word-box">Выучено на {w.box} из 5</div>
+              <div className="word-box">
+                <span className="dots" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <span key={n} className={n <= w.box ? 'dot on' : 'dot'} />
+                  ))}
+                </span>
+                Выучено на {w.box} из 5
+              </div>
             </div>
             <button type="button" className="speak" aria-label="Прослушать" onClick={() => speak(w.word)}>
-              🔊
+              <Icon name="speaker" size={22} />
             </button>
             <button type="button" className="del" aria-label={`Удалить ${w.word}`} onClick={() => remove(w)}>
-              ✕
+              <Icon name="close" size={20} />
             </button>
           </li>
         ))}

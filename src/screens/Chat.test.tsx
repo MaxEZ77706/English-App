@@ -49,12 +49,12 @@ test('send -> bot reply, correction, word chip, persisted', async () => {
   sendClick(el)
   await flush()
   expect(el.textContent).toContain('Nice! What do you cook?')
-  expect(el.textContent).toContain('✏️ Лучше сказать:')
+  expect(el.textContent).toContain('Лучше сказать')
   expect(el.textContent).toContain('I like cooking.')
   expect(JSON.parse(localStorage.getItem('chat')!)).toHaveLength(2)
   const chip = [...el.querySelectorAll('.chip')].find((c) => c.textContent?.includes('+ cook'))!
   act(() => (chip as HTMLElement).click())
-  expect(el.textContent).toContain('✓ в словаре')
+  expect(el.textContent).toContain('cook в словаре')
   expect(JSON.parse(localStorage.getItem('words')!)[0].word).toBe('cook')
 })
 
@@ -121,6 +121,6 @@ test('storage failure when saving a word or chat is shown, not thrown', async ()
   const chip = [...el.querySelectorAll('.chip')].find((c) => c.textContent?.includes('+ cook'))!
   expect(() => act(() => (chip as HTMLElement).click())).not.toThrow()
   expect(el.querySelector('[role=alert]')?.textContent).toBe('Не удалось сохранить: память устройства заполнена')
-  expect(el.textContent).not.toContain('✓ в словаре')
+  expect(el.textContent).not.toContain('cook в словаре')
   spy.mockRestore()
 })

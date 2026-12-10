@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LESSON_START, type Correction } from '../lib/prompt'
-import { markEnglish } from '../lib/teacher/lang'
+import Said from '../components/Said'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
 import { openScribe, type Scribe, type ScribeHandlers } from '../lib/teacher/scribe'
@@ -32,22 +32,6 @@ const STATUS: Record<Phase, string> = {
   speaking: 'Учитель говорит…',
 }
 
-// Английские куски фразы выделены цветом, чтобы было видно, где English.
-function Said({ text }: { text: string }) {
-  return (
-    <>
-      {markEnglish(text).map((p, i) =>
-        p.en ? (
-          <span key={i} className="en" lang="en">
-            {p.text}
-          </span>
-        ) : (
-          p.text
-        ),
-      )}
-    </>
-  )
-}
 
 const ERRORS: Record<Exclude<VoiceError, 'bad_code'>, string> = {
   limit: 'На сегодня лимит занятий исчерпан, приходите завтра.',

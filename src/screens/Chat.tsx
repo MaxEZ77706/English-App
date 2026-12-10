@@ -1,3 +1,5 @@
+import Icon from '../components/Icon'
+import Said from '../components/Said'
 import { useEffect, useRef, useState } from 'react'
 import { sendChat, type ChatError } from '../lib/api'
 import { canListen, listen, speak } from '../lib/speech'
@@ -151,16 +153,18 @@ export default function Chat({
           ) : (
             <div key={i} className="msg bot">
               <div className="bubble">
-                {m.text}
+                <Said text={m.text} />
                 <button type="button" className="speak" aria-label="Прослушать" onClick={() => speak(m.text)}>
-                  🔊
+                  <Icon name="speaker" size={22} />
                 </button>
               </div>
               {m.correction && (
-                <div className="correction">
-                  <div className="correction-label">✏️ Лучше сказать:</div>
-                  <div className="correction-fixed">{m.correction.fixed}</div>
-                  <div className="correction-why">{m.correction.explanation}</div>
+                <div className="fix">
+                  <div className="fix-label">Лучше сказать</div>
+                  <div className="fix-text" lang="en">
+                    {m.correction.fixed}
+                  </div>
+                  <div className="fix-why">{m.correction.explanation}</div>
                 </div>
               )}
               {m.newWords && m.newWords.length > 0 && (
@@ -168,7 +172,7 @@ export default function Chat({
                   {m.newWords.map((w, wi) =>
                     known.has(keyOf(w.word)) ? (
                       <span key={`${w.word}-${wi}`} className="chip done">
-                        {w.word} ✓ в словаре
+                        <Icon name="check" size={18} /> {w.word} в словаре
                       </span>
                     ) : (
                       <button key={`${w.word}-${wi}`} type="button" className="chip" onClick={() => learn(w.word, w.translation)}>
@@ -230,7 +234,7 @@ export default function Chat({
         <div className="composer-row">
           {mic && (
             <button type="button" className="icon-btn" aria-label="Говорить" disabled={busy || listening} onClick={dictate}>
-              🎤
+              <Icon name="mic" />
             </button>
           )}
           <button type="submit" className="send-btn" disabled={busy || !input.trim()}>
