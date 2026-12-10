@@ -6,10 +6,12 @@ import CodeScreen from './screens/CodeScreen'
 import Dictionary from './screens/Dictionary'
 import Onboarding from './screens/Onboarding'
 import Profile from './screens/Profile'
+import Voice from './screens/Voice'
 
-type Tab = 'chat' | 'dict' | 'profile'
+type Tab = 'voice' | 'chat' | 'dict' | 'profile'
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'chat', label: 'Разговор' },
+  { id: 'voice', label: 'Голос' },
+  { id: 'chat', label: 'Чат' },
   { id: 'dict', label: 'Словарь' },
   { id: 'profile', label: 'Профиль' },
 ]
@@ -17,7 +19,7 @@ const TABS: { id: Tab; label: string }[] = [
 export default function App() {
   const [code, setCode] = useState<string | null>(loadCode)
   const [profile, setProfile] = useState<ProfileData | null>(loadProfile)
-  const [tab, setTab] = useState<Tab>('chat')
+  const [tab, setTab] = useState<Tab>('voice')
 
   const [notice, setNotice] = useState<string | undefined>()
 
@@ -55,6 +57,9 @@ export default function App() {
 
   return (
     <div className="with-tabs">
+      <div hidden={tab !== 'voice'}>
+        <Voice profile={profile} code={code} onBadCode={() => dropCode(true)} active={tab === 'voice'} />
+      </div>
       <div hidden={tab !== 'chat'}>
         <Chat profile={profile} code={code} onBadCode={() => dropCode(true)} active={tab === 'chat'} />
       </div>

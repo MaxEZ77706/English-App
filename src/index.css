@@ -146,6 +146,16 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 
 [hidden] { display: none !important; }
 
+/* Voice */
+.msg.interim .bubble { opacity: 0.6; }
+.voice-panel { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface); border-top: 1px solid var(--border); }
+.voice-start { min-height: 72px; font-size: 1.25rem; }
+.voice-status { text-align: center; font-weight: 600; color: var(--accent); }
+.voice-status.listening { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .voice-status.listening { animation: none; } }
+.voice-stop { flex: 1; width: auto; }
+
 /* Dictionary */
 .word-list { list-style: none; margin: 0; padding: 0; }
 .word-row { display: flex; align-items: center; gap: 4px; padding: 10px 12px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
