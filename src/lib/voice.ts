@@ -93,7 +93,20 @@ export async function getSttToken(code: string): Promise<string> {
   return data.token
 }
 
-export async function fetchTts(code: string, text: string, signal?: AbortSignal): Promise<ArrayBuffer> {
-  const res = await post('/api/tts', code, { text: text.slice(0, 400) }, signal)
-  return res.arrayBuffer()
+// Не ждём озвучку бесконечно на плохой связи.
+export async function fetchTts(code: string, text: string, signal?: AbortSignal, timeoutMs = 15_000): Promise<ArrayBuffer> {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), timeoutMs)
+  const onAbort = () => ctrl.abort()
+  signal?.addEventListener('abort', onAbort)
+  try {
+    const res = await post('/api/tts', code, { text: text.slice(0, 400) }, ctrl.signal)
+    return await res.arrayBuffer()
+  } catch (e) {
+    if (ctrl.signal.aborted && !signal?.aborted) throw new Error('network')
+    throw e
+  } finally {
+    clearTimeout(t)
+    signal?.removeEventListener('abort', onAbort)
+  }
 }

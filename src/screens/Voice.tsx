@@ -19,6 +19,8 @@ type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 const SILENCE_MS = 60_000
 const SESSION_MS = 30 * 60_000
 const AFTER_SPEECH_MS = 300
+const STUCK_MS = 45_000 // учитель «думает» или «говорит» дольше — что-то зависло
+const FATAL = new Set(['bad_code', 'limit', 'voice_off'])
 const LONG_LESSON = 'Урок длился 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.'
 
 const STATUS: Record<Exclude<Phase, 'idle'>, string> = {
@@ -83,6 +85,7 @@ export default function Voice({
   const runningRef = useRef(false)
   const lastHeardRef = useRef(0)
   const startedAtRef = useRef(0)
+  const phaseSinceRef = useRef(0)
   const nextId = useRef(1)
   const ctxRef = useRef<AudioContext | null>(null)
   const micRef = useRef<Mic | null>(null)
@@ -101,6 +104,7 @@ export default function Voice({
   const patch = (id: number, p: Partial<Item>) =>
     setAll(itemsRef.current.map((it) => (it.id === id ? { ...it, ...p } : it)))
   const go = (p: Phase) => {
+    if (phaseRef.current !== p) phaseSinceRef.current = Date.now()
     phaseRef.current = p
     setPhase(p)
   }
@@ -172,13 +176,16 @@ export default function Voice({
   function listenAgain() {
     const turn = turnRef.current
     clearTimeout(timerRef.current)
+    // Учитываем задержку динамика (особенно Bluetooth), чтобы микрофон не услышал хвост фразы.
+    const ctx = ctxRef.current
+    const latency = ((ctx?.outputLatency ?? 0) + (ctx?.baseLatency ?? 0)) * 1000
     timerRef.current = setTimeout(() => {
       if (turn !== turnRef.current || !runningRef.current) return
       lastHeardRef.current = Date.now()
       setInterim('')
       go('listening')
       micRef.current?.setMuted(false)
-    }, AFTER_SPEECH_MS)
+    }, AFTER_SPEECH_MS + Math.min(latency || 0, 1000))
   }
 
   async function answer(text: string | null) {
@@ -262,14 +269,6 @@ export default function Voice({
       () => {},
     )
 
-    let token: string
-    try {
-      token = await deps.getSttToken(code)
-    } catch (e) {
-      if (!stale()) fail(e)
-      return
-    }
-    if (stale()) return
     let mic: Mic
     try {
       mic = await deps.startMic(ctx)
@@ -284,6 +283,21 @@ export default function Voice({
     }
     if (stale()) return mic.stop()
     micRef.current = mic
+    // iPhone может «усыпить» звук при включении микрофона — будим сразу и при каждой смене состояния.
+    if (ctx.state !== 'running') await ctx.resume?.().catch(() => {})
+    ctx.onstatechange = () => {
+      if (!stale() && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume?.().catch(() => {})
+    }
+    if (stale()) return
+
+    let token: string
+    try {
+      token = await deps.getSttToken(code)
+    } catch (e) {
+      if (!stale()) fail(e)
+      return
+    }
+    if (stale()) return
 
     scribeRef.current = deps.openScribe(token, {
       onPartial: (t) => {
@@ -308,8 +322,9 @@ export default function Voice({
       },
     })
     mic.onChunk((pcm) => scribeRef.current?.send(pcm))
+    // Одна неудачная фраза не прерывает урок: текст и так на экране. Останавливаемся только на серьёзном.
     playerRef.current = deps.createPlayer(ctx, (t, s) => fetchTts(code, t, s), (e) => {
-      if (!stale()) fail(e)
+      if (!stale() && e instanceof Error && FATAL.has(e.message)) fail(e)
     })
 
     startedAtRef.current = Date.now()
@@ -319,7 +334,11 @@ export default function Voice({
       if (!runningRef.current) return
       if (Date.now() - startedAtRef.current > SESSION_MS) return stopAll(LONG_LESSON)
       if (phaseRef.current === 'listening' && Date.now() - lastHeardRef.current > SILENCE_MS) {
-        stopAll('Урок остановлен: вас долго не было слышно.')
+        return stopAll('Урок остановлен: вас долго не было слышно.')
+      }
+      const p = phaseRef.current
+      if ((p === 'thinking' || p === 'speaking') && Date.now() - phaseSinceRef.current > STUCK_MS) {
+        stopAll('Учитель не отвечает — похоже, плохая связь. Нажмите «Начать урок» снова.')
       }
     }, 5000)
 

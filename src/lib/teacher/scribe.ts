@@ -29,7 +29,8 @@ export function pcmToBase64(pcm: Int16Array): string {
   return btoa(bin)
 }
 
-const QUIET = new Set(['session_started', 'warning', 'keyterms_updated', 'committed_transcript_entities', 'redacted_transcript'])
+// Ошибки сервера; любые другие новые служебные сообщения просто игнорируем.
+const ERROR_TYPE = /error|exceeded|throttled|unaccepted|limit|overflow|exhausted|invalid|insufficient/i
 
 export function openScribe(
   token: string,
@@ -60,7 +61,7 @@ export function openScribe(
     const text = typeof m.text === 'string' ? m.text : ''
     if (type === 'partial_transcript') h.onPartial(text)
     else if (type === 'committed_transcript') h.onCommitted(text)
-    else if (type && !QUIET.has(type) && !type.startsWith('committed_transcript')) fail(type)
+    else if (ERROR_TYPE.test(type)) fail(type)
   }
   ws.onerror = () => fail('connection')
   ws.onclose = () => fail('closed')

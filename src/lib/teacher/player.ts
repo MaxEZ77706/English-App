@@ -40,6 +40,8 @@ export function createPlayer(
         resolve()
       }
       src.onended = finish
+      // Если звук «уснул» (звонок, Siri, другое приложение) — будим перед каждой фразой.
+      if (ctx.state !== 'running') void ctx.resume?.().catch(() => {})
       src.start()
     })
 
@@ -58,7 +60,7 @@ export function createPlayer(
 
   return {
     say(text) {
-      if (!text.trim()) return
+      if (!/\p{L}/u.test(text)) return // «...» и прочее без букв не озвучиваем
       const my = epoch
       const ctrl = new AbortController()
       ctrls.push(ctrl)

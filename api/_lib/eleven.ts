@@ -8,7 +8,7 @@ export const SESSION_SECONDS = 1800
 export async function createSttToken(apiKey: string): Promise<string> {
   const res = await fetch(
     `${BASE}/v1/single-use-token/realtime_scribe?max_session_duration_seconds=${SESSION_SECONDS}`,
-    { method: 'POST', headers: { 'xi-api-key': apiKey } },
+    { method: 'POST', headers: { 'xi-api-key': apiKey }, signal: AbortSignal.timeout(10_000) },
   )
   if (!res.ok) throw new Error(`elevenlabs token ${res.status}`)
   const data = (await res.json()) as { token?: unknown }
@@ -26,7 +26,7 @@ export async function synthesize(apiKey: string, voiceId: string, text: string, 
       model_id: 'eleven_flash_v2_5',
       voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.9 },
     }),
-    signal,
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
   })
   if (!res.ok) throw new Error(`elevenlabs tts ${res.status}`)
   return res.arrayBuffer()

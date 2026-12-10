@@ -221,3 +221,14 @@ test('hiding the app stops the lesson', async () => {
   expect(f.mic.stopped).toBe(true)
   expect(el.textContent).toContain('экран погас')
 })
+
+test('one failed sentence does not end the lesson', async () => {
+  stubServer()
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  act(() => f.playerErr()(new Error('server')))
+  expect(el.textContent).toContain('Закончить')
+  expect(f.mic.stopped).toBe(false)
+})

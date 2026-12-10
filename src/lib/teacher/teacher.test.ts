@@ -118,6 +118,7 @@ describe('player', () => {
     const { ctx, sources } = fakeCtx()
     const onError = vi.fn()
     const p = createPlayer(ctx, async (t) => { if (t === 'Bad.') throw new Error('limit'); return new TextEncoder().encode(t).buffer as ArrayBuffer }, onError)
+    p.say('...')
     p.say('Bad.')
     p.say('Good.')
     await tick(); await tick(); await tick()

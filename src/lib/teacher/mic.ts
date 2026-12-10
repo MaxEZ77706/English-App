@@ -40,6 +40,7 @@ export function micSupported(): boolean {
 }
 
 export async function startMic(ctx: AudioContext): Promise<Mic> {
+  if (ctx.sampleRate < 16000) throw new Error('sample_rate')
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
   })
