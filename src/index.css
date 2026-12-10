@@ -142,3 +142,5 @@ legend { font-weight: 600; padding: 0; margin-bottom: 8px; }
 .icon-btn:disabled { opacity: 0.5; }
 .send-btn { flex: none; min-height: 52px; padding: 0 16px; font: inherit; font-weight: 600; color: var(--accent-text); background: var(--accent); border: 2px solid var(--accent); border-radius: var(--radius); cursor: pointer; }
 .send-btn:disabled { background: #b9b3a8; border-color: #b9b3a8; color: #3b3832; cursor: not-allowed; }
+
+[hidden] { display: none !important; }

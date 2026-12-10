@@ -44,7 +44,7 @@ test('flow: code -> onboarding -> tabs', () => {
   type(el.querySelector('#age')!, '62')
   click(el.querySelector('button[type=submit]')!)
   expect(JSON.parse(localStorage.getItem('profile')!)).toEqual({ age: 62, level: 'A2' })
-  expect(el.textContent).toContain('Скоро')
+  expect(el.textContent).toContain('Здравствуйте! Напишите')
 
   click([...el.querySelectorAll('.tab')].find((b) => b.textContent === 'Профиль')!)
   click([...el.querySelectorAll('button')].find((b) => b.textContent === 'Сменить код доступа')!)

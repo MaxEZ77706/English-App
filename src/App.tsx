@@ -49,9 +49,13 @@ export default function App() {
 
   return (
     <div className="with-tabs">
-      {tab === 'chat' && <Chat profile={profile} code={code} onBadCode={dropCode} />}
-      {tab === 'dict' && <Dictionary profile={profile} />}
-      {tab === 'profile' && (
+      <div hidden={tab !== 'chat'}>
+        <Chat profile={profile} code={code} onBadCode={dropCode} />
+      </div>
+      <div hidden={tab !== 'dict'}>
+        <Dictionary profile={profile} />
+      </div>
+      <div hidden={tab !== 'profile'}>
         <Profile
           profile={profile}
           onSave={(p) => {
@@ -60,7 +64,7 @@ export default function App() {
           }}
           onChangeCode={dropCode}
         />
-      )}
+      </div>
       <nav className="tabbar" aria-label="Разделы">
         <div className="tabbar-inner">
           {TABS.map((t) => (
