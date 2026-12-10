@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sendChat, type ChatError } from '../lib/api'
 import { canListen, listen, speak } from '../lib/speech'
-import { addWord, loadChat, loadWords, saveChat } from '../lib/storage'
+import { addWordChecked, loadChat, loadWords, saveChat, STORAGE_FULL } from '../lib/storage'
 import type { ChatMsg, Profile } from '../lib/types'
 
 const ERRORS: Record<Exclude<ChatError, 'bad_code'>, string> = {
@@ -38,6 +38,7 @@ export default function Chat({
   const [known, setKnown] = useState<Set<string>>(() => new Set(loadWords().map((w) => keyOf(w.word))))
   const [listening, setListening] = useState(false)
   const [micError, setMicError] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const genRef = useRef(0)
   const endRef = useRef<HTMLDivElement>(null)
   const mic = canListen()
@@ -52,7 +53,7 @@ export default function Chat({
 
   const update = (next: ChatMsg[]) => {
     setMsgs(next)
-    saveChat(next)
+    setSaveError(saveChat(next) ? null : STORAGE_FULL)
   }
 
   async function request(history: ChatMsg[]) {
@@ -95,7 +96,11 @@ export default function Chat({
   }
 
   function learn(word: string, translation: string) {
-    addWord(word, translation)
+    if (!addWordChecked(word, translation).ok) {
+      setSaveError(STORAGE_FULL)
+      return
+    }
+    setSaveError(null)
     setKnown((k) => new Set(k).add(keyOf(word)))
   }
 
@@ -198,6 +203,7 @@ export default function Chat({
         <div ref={endRef} />
       </div>
 
+      {saveError && <p className="error" role="alert" style={{ padding: '0 20px' }}>{saveError}</p>}
       {listening && <p className="hint" role="status" style={{ padding: '0 20px' }}>Слушаю…</p>}
       {micError && !listening && <p className="error" role="status" style={{ padding: '0 20px' }}>Не удалось распознать речь</p>}
       <form
@@ -209,7 +215,7 @@ export default function Chat({
       >
         <textarea
           aria-label="Ваше сообщение"
-          rows={1}
+          rows={2}
           maxLength={2000}
           placeholder="Напишите по-английски…"
           value={input}
@@ -221,14 +227,16 @@ export default function Chat({
             }
           }}
         />
-        {mic && (
-          <button type="button" className="icon-btn" aria-label="Говорить" disabled={busy || listening} onClick={dictate}>
-            🎤
+        <div className="composer-row">
+          {mic && (
+            <button type="button" className="icon-btn" aria-label="Говорить" disabled={busy || listening} onClick={dictate}>
+              🎤
+            </button>
+          )}
+          <button type="submit" className="send-btn" disabled={busy || !input.trim()}>
+            Отправить
           </button>
-        )}
-        <button type="submit" className="send-btn" disabled={busy || !input.trim()}>
-          Отправить
-        </button>
+        </div>
       </form>
     </div>
   )

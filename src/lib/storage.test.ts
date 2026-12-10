@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { addWord, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode, isSeeded, markSeeded } from './storage'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addWord, addWordChecked, saveChat, saveWords, MAX_CHAT_MESSAGES, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode, isSeeded, markSeeded } from './storage'
 
 beforeEach(() => localStorage.clear())
 
@@ -31,5 +31,33 @@ describe('storage', () => {
     expect(isSeeded()).toBe(false)
     markSeeded()
     expect(isSeeded()).toBe(true)
+  })
+  it('saveChat keeps only the last 200 messages', () => {
+    const ms = Array.from({ length: 250 }, (_, i) => ({ role: 'user' as const, text: `m${i}` }))
+    expect(saveChat(ms)).toBe(true)
+    const stored = loadChat()
+    expect(stored).toHaveLength(MAX_CHAT_MESSAGES)
+    expect(stored[0].text).toBe('m50')
+    expect(stored.at(-1)!.text).toBe('m249')
+  })
+  it('addWord accepts an explicit due', () => {
+    const ws = addWord('pear', 'груша', 12345)
+    expect(ws[0].due).toBe(12345)
+  })
+})
+
+describe('storage when setItem throws (quota)', () => {
+  afterEach(() => vi.restoreAllMocks())
+  it('save functions return false and never throw', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    expect(saveChat([{ role: 'user', text: 'x' }])).toBe(false)
+    expect(saveWords([])).toBe(false)
+    expect(saveProfile({ age: 60, level: 'A2' })).toBe(false)
+    expect(saveCode('c')).toBe(false)
+    expect(markSeeded()).toBe(false)
+    expect(addWordChecked('cat', 'кошка').ok).toBe(false)
+    expect(() => addWord('dog', 'собака')).not.toThrow()
   })
 })

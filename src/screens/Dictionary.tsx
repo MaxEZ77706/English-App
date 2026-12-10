@@ -1,16 +1,44 @@
 import { useEffect, useState } from 'react'
 import { LEVEL_WORDS } from '../data/words'
 import { speak } from '../lib/speech'
-import { addWord, isSeeded, loadWords, markSeeded, saveWords } from '../lib/storage'
+import { addWordChecked, isSeeded, loadWords, markSeeded, saveWords, STORAGE_FULL } from '../lib/storage'
 import { dueWords, review } from '../lib/srs'
 import type { Profile, Word } from '../lib/types'
 
-function seedAndLoad(level: Profile['level']): Word[] {
-  if (!isSeeded()) {
-    for (const w of LEVEL_WORDS[level]) addWord(w.word, w.translation)
-    markSeeded()
+const DAY_MS = 86400000
+const SESSION_SIZE = 10
+
+// Добавляет слова уровня, которых ещё нет. Сроки растянуты: по 10 слов на каждый следующий день,
+// чтобы не заваливать пользователя сотней карточек сразу.
+function addLevelWords(level: Profile['level']): { added: number; ok: boolean } {
+  const now = Date.now()
+  const stored = loadWords()
+  const have = new Set(stored.map((w) => w.word.toLowerCase()))
+  const fresh: Word[] = []
+  for (const w of LEVEL_WORDS[level]) {
+    const key = w.word.trim().toLowerCase()
+    if (have.has(key)) continue
+    have.add(key)
+    fresh.push({
+      id: crypto.randomUUID(),
+      word: w.word.trim(),
+      translation: w.translation,
+      box: 1,
+      due: now + Math.floor(fresh.length / SESSION_SIZE) * DAY_MS,
+    })
   }
-  return loadWords()
+  if (fresh.length === 0) return { added: 0, ok: true }
+  const ok = saveWords([...stored, ...fresh])
+  return { added: ok ? fresh.length : 0, ok }
+}
+
+function seedAndLoad(level: Profile['level']): { words: Word[]; ok: boolean } {
+  let ok = true
+  if (!isSeeded()) {
+    ok = addLevelWords(level).ok
+    if (ok) markSeeded()
+  }
+  return { words: loadWords(), ok }
 }
 
 function shuffle<T>(xs: T[]): T[] {
@@ -30,7 +58,9 @@ interface Session {
 }
 
 export default function Dictionary({ profile, active }: { profile: Profile; active: boolean }) {
-  const [words, setWords] = useState<Word[]>(() => seedAndLoad(profile.level))
+  const [init] = useState(() => seedAndLoad(profile.level))
+  const [words, setWords] = useState<Word[]>(init.words)
+  const [saveError, setSaveError] = useState<string | null>(init.ok ? null : STORAGE_FULL)
   const [query, setQuery] = useState('')
   const [en, setEn] = useState('')
   const [ru, setRu] = useState('')
@@ -60,7 +90,13 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
       return
     }
     setFormError(null)
-    setWords(addWord(en, ru.trim()))
+    const r = addWordChecked(en, ru.trim())
+    if (!r.ok) {
+      setSaveError(STORAGE_FULL)
+      return
+    }
+    setSaveError(null)
+    setWords(r.words)
     setEn('')
     setRu('')
   }
@@ -68,21 +104,28 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
   function remove(w: Word) {
     if (!confirm(`Удалить слово «${w.word}»?`)) return
     const next = loadWords().filter((x) => x.id !== w.id)
-    saveWords(next)
+    if (!saveWords(next)) {
+      setSaveError(STORAGE_FULL)
+      return
+    }
+    setSaveError(null)
     setWords(next)
   }
 
   function addLevel() {
-    const before = loadWords().length
-    for (const w of LEVEL_WORDS[profile.level]) addWord(w.word, w.translation)
-    const next = loadWords()
-    setWords(next)
-    const n = next.length - before
-    setNotice(n > 0 ? `Добавлено: ${n}` : 'Все слова уже в словаре')
+    const { added, ok } = addLevelWords(profile.level)
+    setWords(loadWords())
+    if (!ok) {
+      setSaveError(STORAGE_FULL)
+      setNotice(null)
+      return
+    }
+    setSaveError(null)
+    setNotice(added > 0 ? `Добавлено: ${added}` : 'Все слова уже в словаре')
   }
 
   function startReview() {
-    setSession({ queue: shuffle(due), index: 0, revealed: false, remembered: 0 })
+    setSession({ queue: shuffle(due).slice(0, SESSION_SIZE), index: 0, revealed: false, remembered: 0 })
   }
 
   function answer(ok: boolean) {
@@ -93,8 +136,12 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
     if (current) {
       const updated = review(current, ok, Date.now())
       const next = stored.map((w) => (w.id === updated.id ? updated : w))
-      saveWords(next)
-      setWords(next)
+      if (saveWords(next)) {
+        setSaveError(null)
+        setWords(next)
+      } else {
+        setSaveError(STORAGE_FULL)
+      }
     }
     setSession({
       ...session,
@@ -148,6 +195,14 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
             Показать перевод
           </button>
         )}
+        {saveError && (
+          <p className="error" role="alert">
+            {saveError}
+          </p>
+        )}
+        <button type="button" className="btn secondary" onClick={() => setSession(null)}>
+          Закончить
+        </button>
       </div>
     )
   }
@@ -161,7 +216,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
 
       <div>
         <button type="button" className="btn" disabled={due.length === 0} onClick={startReview}>
-          Повторить ({due.length})
+          Повторить ({Math.min(due.length, SESSION_SIZE)})
         </button>
         {due.length === 0 && <p className="hint dict-done">На сегодня всё повторено 🎉</p>}
       </div>
@@ -192,6 +247,12 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
           </li>
         ))}
       </ul>
+
+      {saveError && (
+        <p className="error" role="alert">
+          {saveError}
+        </p>
+      )}
 
       <form className="add-form stack" onSubmit={submitWord} noValidate>
         <h2>Добавить слово</h2>

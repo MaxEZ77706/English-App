@@ -35,7 +35,12 @@ test('seeds level words on first mount only once', () => {
   const { el } = mount()
   expect(loadWords().length).toBe(LEVEL_WORDS.A1.length)
   expect(localStorage.getItem('seeded')).toBe('true')
-  expect(el.textContent).toContain('Повторить (' + LEVEL_WORDS.A1.length + ')')
+  // seeded words are staggered: 10 are due per day
+  expect(el.textContent).toContain('Повторить (10)')
+  const dues = loadWords().map((w) => w.due)
+  const now = Date.now()
+  expect(dues.filter((d) => d <= now).length).toBe(10)
+  expect(dues.filter((d) => d > now + 0.5 * 86400000 && d <= now + 1.5 * 86400000).length).toBe(10)
   document.body.innerHTML = ''
   mount()
   expect(loadWords().length).toBe(LEVEL_WORDS.A1.length)
@@ -132,4 +137,34 @@ test('level button reports added count', () => {
   saveWords(loadWords().slice(5))
   click(btn(el, 'Добавить слова уровня'))
   expect(el.textContent).toContain('Добавлено: 5')
+})
+
+test('review takes at most 10 cards and «Закончить» returns to the list', () => {
+  localStorage.setItem('seeded', 'true')
+  const now = Date.now()
+  saveWords(Array.from({ length: 25 }, (_, i) => ({ id: 'i' + i, word: 'w' + i, translation: 't' + i, box: 1, due: now - 1000 })))
+  const { el } = mount()
+  expect(el.textContent).toContain('Повторить (10)')
+  click(btn(el, 'Повторить'))
+  expect(el.textContent).toContain('1 из 10')
+  click(btn(el, 'Показать перевод'))
+  click(btn(el, 'Помню'))
+  click(btn(el, 'Закончить'))
+  expect(el.textContent).toContain('Словарь')
+  // progress of the answered card was saved
+  expect(loadWords().filter((w) => w.box === 2)).toHaveLength(1)
+})
+
+test('storage failure is surfaced, not thrown', () => {
+  const { el } = mount()
+  const before = loadWords().length
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  type(el.querySelector('input[aria-label="По-английски"]')!, 'zebra')
+  type(el.querySelector('input[aria-label="По-русски"]')!, 'зебра')
+  expect(() => click(el.querySelector('.add-form button[type=submit]')!)).not.toThrow()
+  expect(el.querySelector('[role=alert]')?.textContent).toContain('Не удалось сохранить: память устройства заполнена')
+  spy.mockRestore()
+  expect(loadWords().length).toBe(before)
 })

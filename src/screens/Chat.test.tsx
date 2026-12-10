@@ -107,3 +107,20 @@ test('retry shown after reload when last message is the user\'s', () => {
   const { el } = mount()
   expect([...el.querySelectorAll('button')].some((b) => b.textContent === 'Повторить')).toBe(true)
 })
+
+test('storage failure when saving a word or chat is shown, not thrown', async () => {
+  const raw = JSON.stringify({ reply: 'Nice!', correction: null, newWords: [{ word: 'cook', translation: 'готовить' }] })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ raw }) }))
+  const { el } = mount()
+  typeMsg(el, 'Hi')
+  sendClick(el)
+  await flush()
+  const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  const chip = [...el.querySelectorAll('.chip')].find((c) => c.textContent?.includes('+ cook'))!
+  expect(() => act(() => (chip as HTMLElement).click())).not.toThrow()
+  expect(el.querySelector('[role=alert]')?.textContent).toBe('Не удалось сохранить: память устройства заполнена')
+  expect(el.textContent).not.toContain('✓ в словаре')
+  spy.mockRestore()
+})
