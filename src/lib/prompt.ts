@@ -6,6 +6,39 @@ export type ParsedReply = {
   newWords: { word: string; translation: string }[]
 }
 
+// Единая схема ответа: и для структурированного вывода API, и для описания в промпте.
+export const REPLY_SCHEMA = {
+  type: 'object',
+  properties: {
+    reply: { type: 'string' },
+    correction: {
+      anyOf: [
+        {
+          type: 'object',
+          properties: { fixed: { type: 'string' }, explanation: { type: 'string' } },
+          required: ['fixed', 'explanation'],
+          additionalProperties: false,
+        },
+        { type: 'null' },
+      ],
+    },
+    newWords: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { word: { type: 'string' }, translation: { type: 'string' } },
+        required: ['word', 'translation'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['reply', 'correction', 'newWords'],
+  additionalProperties: false,
+} as const
+
+export const UNREADABLE_REPLY =
+  'Не удалось прочитать ответ. Нажмите «Новый разговор» или попробуйте ещё раз.'
+
 export function buildSystemPrompt(p: Profile): string {
   const russian = p.level === 'A1' || p.level === 'A2'
   const explainLang = russian
@@ -32,14 +65,29 @@ Corrections:
 New words:
 - "newWords": up to 3 useful words from your reply that are above the user's ${p.level} level, each with a Russian translation. Use an empty array if none.
 
-Output format: respond with ONLY a JSON object, no markdown, no code fences, no extra text:
-{"reply": string, "correction": {"fixed": string, "explanation": string} | null, "newWords": [{"word": string, "translation": string}]}`
+Output format: respond with ONLY a JSON object (no markdown, no code fences, no extra text) that matches this JSON Schema:
+${JSON.stringify(REPLY_SCHEMA)}
+Earlier assistant turns in the conversation are shown in this same JSON format.`
 }
 
 const isStr = (v: unknown): v is string => typeof v === 'string'
 
 export function parseReply(raw: string): ParsedReply {
-  const fallback: ParsedReply = { reply: raw, correction: null, newWords: [] }
+  const trimmed = raw.trim()
+  // Если это похоже на JSON, но разобрать не удалось, никогда не показываем сырой JSON.
+  const fallbackReply = (): ParsedReply => {
+    if (!trimmed.startsWith('{')) return { reply: raw, correction: null, newWords: [] }
+    const m = /"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(trimmed)
+    if (m) {
+      try {
+        return { reply: JSON.parse(`"${m[1]}"`) as string, correction: null, newWords: [] }
+      } catch {
+        /* ниже */
+      }
+    }
+    return { reply: UNREADABLE_REPLY, correction: null, newWords: [] }
+  }
+  const fallback = fallbackReply()
   const start = raw.indexOf('{')
   const end = raw.lastIndexOf('}')
   if (start === -1 || end <= start) return fallback
@@ -62,6 +110,7 @@ export function parseReply(raw: string): ParsedReply {
     ? o.newWords
         .filter((w): w is { word: string; translation: string } => !!w && isStr(w.word) && isStr(w.translation))
         .map((w) => ({ word: w.word, translation: w.translation }))
+        .slice(0, 3)
     : []
 
   return { reply: o.reply, correction, newWords }

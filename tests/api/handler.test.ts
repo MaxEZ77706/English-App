@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest'
-import { handle } from './handler'
+import { handle } from '../../api/_lib/handler'
 
 const profile = { age: 60, level: 'A2' }
 const body = { profile, messages: [{ role: 'user', content: 'Hi' }] }
@@ -88,16 +88,34 @@ describe('handle', () => {
     expect((await handle({ code: 'secret', body: mk(2001) }, deps())).status).toBe(400)
   })
 
-  it('rejects when kept messages exceed 16000 chars total', async () => {
+  it('accepts assistant messages up to 4000 chars but rejects 4001', async () => {
     const mk = (n: number) => ({
       profile,
-      messages: Array.from({ length: n }, (_, i) => ({
-        role: i % 2 === 0 ? 'user' : 'assistant',
-        content: 'a'.repeat(2000),
-      })),
+      messages: [
+        { role: 'user', content: 'Hi' },
+        { role: 'assistant', content: 'a'.repeat(n) },
+        { role: 'user', content: 'ok' },
+      ],
     })
-    expect((await handle({ code: 'secret', body: mk(9) }, deps())).status).toBe(400) // 9*2000=18000
-    expect((await handle({ code: 'secret', body: mk(7) }, deps())).status).toBe(200) // 14000
+    expect((await handle({ code: 'secret', body: mk(2000) }, deps())).status).toBe(200)
+    expect((await handle({ code: 'secret', body: mk(4000) }, deps())).status).toBe(200)
+    expect((await handle({ code: 'secret', body: mk(4001) }, deps())).status).toBe(400)
+  })
+
+  it('drops oldest messages when total exceeds 16000 chars, keeping a user first', async () => {
+    const messages = Array.from({ length: 9 }, (_, i) => ({
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      content: String(i).repeat(2000),
+    })) // 18000 chars, ends with user
+    const d = deps()
+    const r = await handle({ code: 'secret', body: { profile, messages } }, d)
+    expect(r.status).toBe(200)
+    const msgs = (d.callModel as ReturnType<typeof vi.fn>).mock.calls[0][1]
+    // dropping m0 gives 16000 (ok), which starts with an assistant -> dropped too
+    expect(msgs[0].role).toBe('user')
+    expect(msgs[0].content[0]).toBe('2')
+    expect(msgs.at(-1).content[0]).toBe('8')
+    expect(msgs.reduce((n: number, m: { content: string }) => n + m.content.length, 0)).toBeLessThanOrEqual(16000)
   })
 
   it('returns 502 upstream when model throws, without leaking details', async () => {

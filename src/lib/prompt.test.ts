@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSystemPrompt, parseReply } from './prompt'
+import { buildSystemPrompt, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
 
 describe('buildSystemPrompt', () => {
   it('A1 asks for Russian explanations and includes age', () => {
@@ -49,7 +49,25 @@ describe('parseReply', () => {
   it('returns raw text on garbage', () => {
     expect(parseReply('just words')).toEqual({ reply: 'just words', correction: null, newWords: [] })
   })
-  it('returns raw text on broken JSON', () => {
-    expect(parseReply('{oops').reply).toBe('{oops')
+  it('never shows raw JSON on broken JSON without a reply', () => {
+    expect(parseReply('{oops').reply).toBe(UNREADABLE_REPLY)
+    expect(parseReply('{"correction": {"fixed": "x"').reply).toBe(UNREADABLE_REPLY)
+  })
+  it('extracts "reply" by regex from truncated JSON', () => {
+    const r = parseReply('{"reply": "Hello \\"Anna\\"!\\nHow are you?", "correction": {"fixed": "I a')
+    expect(r).toEqual({ reply: 'Hello "Anna"!\nHow are you?', correction: null, newWords: [] })
+  })
+  it('caps newWords at 3', () => {
+    const w = (n: number) => ({ word: 'w' + n, translation: 't' })
+    const r = parseReply(JSON.stringify({ reply: 'a', correction: null, newWords: [1, 2, 3, 4, 5].map(w) }))
+    expect(r.newWords).toHaveLength(3)
+  })
+})
+
+describe('REPLY_SCHEMA', () => {
+  it('is strict and embedded in the system prompt', () => {
+    expect(REPLY_SCHEMA.additionalProperties).toBe(false)
+    expect(REPLY_SCHEMA.required).toEqual(['reply', 'correction', 'newWords'])
+    expect(buildSystemPrompt({ age: 30, level: 'B1' })).toContain(JSON.stringify(REPLY_SCHEMA))
   })
 })

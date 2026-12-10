@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node'
-import { handle } from './handler.js'
-import { callClaude } from './model.js'
+import { handle } from './_lib/handler.js'
+import { callClaude } from './_lib/model.js'
 
 // Живёт между вызовами только в «тёплом» инстансе — мягкий лимит, не жёсткая гарантия.
 const counter = new Map<string, number>()

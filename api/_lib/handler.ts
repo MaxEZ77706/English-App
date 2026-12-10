@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { buildSystemPrompt } from '../src/lib/prompt.js'
-import type { Level, Profile } from '../src/lib/types.js'
+import { buildSystemPrompt } from '../../src/lib/prompt.js'
+import type { Level, Profile } from '../../src/lib/types.js'
 
 export type ChatMsg = { role: 'user' | 'assistant'; content: string }
 
@@ -15,7 +15,9 @@ export type Result = { status: number; json: unknown }
 
 const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2']
 const MAX_MESSAGES = 20
-const MAX_MESSAGE_CHARS = 2000
+// Реплики ассистента приходят как JSON (reply + correction + newWords), поэтому лимит выше.
+const MAX_USER_CHARS = 2000
+const MAX_ASSISTANT_CHARS = 4000
 const MAX_TOTAL_CHARS = 16000
 
 function sameCode(a: string | undefined, b: string): boolean {
@@ -37,13 +39,17 @@ function parseBody(body: unknown): { profile: Profile; messages: ChatMsg[] } | n
     if (typeof m !== 'object' || m === null) return null
     const { role, content } = m as Record<string, unknown>
     if (role !== 'user' && role !== 'assistant') return null
-    if (typeof content !== 'string' || content.length > MAX_MESSAGE_CHARS) return null
+    if (typeof content !== 'string') return null
+    if (content.length > (role === 'user' ? MAX_USER_CHARS : MAX_ASSISTANT_CHARS)) return null
   }
   const all = (messages as ChatMsg[]).map((m) => ({ role: m.role, content: m.content }))
   if (all[all.length - 1].role !== 'user') return null
   let kept = all.slice(-MAX_MESSAGES)
+  // Бюджет символов: вместо отказа отбрасываем самые старые сообщения.
+  const total = (xs: ChatMsg[]) => xs.reduce((n, m) => n + m.content.length, 0)
+  while (kept.length > 1 && total(kept) > MAX_TOTAL_CHARS) kept = kept.slice(1)
+  // Диалог должен начинаться с реплики пользователя.
   while (kept.length > 0 && kept[0].role !== 'user') kept = kept.slice(1)
-  if (kept.reduce((n, m) => n + m.content.length, 0) > MAX_TOTAL_CHARS) return null
   return { profile: { age, level: level as Level }, messages: kept }
 }
 

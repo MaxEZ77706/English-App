@@ -4,7 +4,14 @@ import type { ChatMsg, Profile } from './types'
 export type ChatError = 'bad_code' | 'limit' | 'network' | 'too_long' | 'server'
 
 export async function sendChat(code: string, profile: Profile, history: ChatMsg[]): Promise<ParsedReply> {
-  const messages = history.slice(-20).map((m) => ({ role: m.role, content: m.text }))
+  // Реплики ассистента отправляем в том же JSON-формате, в котором модель отвечает.
+  const messages = history.slice(-20).map((m) => ({
+    role: m.role,
+    content:
+      m.role === 'assistant'
+        ? JSON.stringify({ reply: m.text, correction: m.correction ?? null, newWords: m.newWords ?? [] })
+        : m.text,
+  }))
   let res: Response
   try {
     res = await fetch('/api/chat', {

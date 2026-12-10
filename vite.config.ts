@@ -2,8 +2,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { handle } from './api/handler.ts'
-import { callClaude } from './api/model.ts'
+import { handle } from './api/_lib/handler.ts'
+import { callClaude } from './api/_lib/model.ts'
 
 // Только для `npm run dev`: отдаёт POST /api/chat без Vercel CLI.
 // Переменные читаются из .env.local без префикса VITE_, поэтому в клиент не попадают.
