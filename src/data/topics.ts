@@ -12,3 +12,12 @@ export const TOPICS: Topic[] = [
   { id: 'weather', ru: 'Погода', en: 'Weather and seasons', icon: 'sun', tone: 'amber' },
   { id: 'city', ru: 'Город', en: 'Around the city', icon: 'pin', tone: 'gray' },
 ]
+
+// Свои темы ученика. Название остаётся по-русски, Анна его поймёт.
+export const MAX_TOPIC_CHARS = 40
+export const MAX_CUSTOM_TOPICS = 12
+
+export function makeTopic(name: string): Topic {
+  const ru = name.trim().replace(/\s+/g, ' ').slice(0, MAX_TOPIC_CHARS)
+  return { id: `my-${crypto.randomUUID()}`, ru, en: ru, icon: 'chat', tone: 'gray' }
+}

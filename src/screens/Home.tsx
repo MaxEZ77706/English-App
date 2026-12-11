@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Face from '../components/Face'
 import Icon from '../components/Icon'
 import { TOPICS, type Topic } from '../data/topics'
 import { DAILY_GOAL_MIN, lastWeek, loadActivity, minutesOn, streak } from '../lib/activity'
+import { addTopic, loadTopics, removeTopic } from '../lib/storage'
+import { MAX_TOPIC_CHARS } from '../data/topics'
 
 function greeting(h: number): string {
   if (h < 5) return 'Доброй ночи'
@@ -30,6 +32,37 @@ export default function Home({ active, onTalk }: { active: boolean; onTalk: (top
     setActivity(loadActivity())
     setNow(new Date())
   }, [active])
+
+  const [mine, setMine] = useState(loadTopics)
+  const [adding, setAdding] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (adding) inputRef.current?.focus()
+  }, [adding])
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const r = addTopic(draft)
+    setMine(r.topics)
+    setError(r.error)
+    if (!r.error) {
+      setDraft('')
+      setAdding(false)
+    }
+  }
+
+  function cancel() {
+    setDraft('')
+    setError(null)
+    setAdding(false)
+  }
+
+  function remove(id: string, name: string) {
+    if (window.confirm(`Удалить тему «${name}»?`)) setMine(removeTopic(id))
+  }
 
   const days = streak(activity, now)
   const today = minutesOn(activity, now)
@@ -92,12 +125,64 @@ export default function Home({ active, onTalk }: { active: boolean; onTalk: (top
         {TOPICS.map((t) => (
           <li key={t.id}>
             <button type="button" className="topic" onClick={() => onTalk(t)}>
-              <Icon name={t.icon} size={22} />
+              <Icon name={t.icon} size={20} />
               <span>{t.ru}</span>
             </button>
           </li>
         ))}
+        {mine.map((t) => (
+          <li key={t.id} className="mine">
+            <button type="button" className="topic" onClick={() => onTalk(t)}>
+              <Icon name={t.icon} size={20} />
+              <span>{t.ru}</span>
+            </button>
+            <button type="button" className="topic-del" aria-label={`Удалить тему «${t.ru}»`} onClick={() => remove(t.id, t.ru)}>
+              <Icon name="close" size={18} />
+            </button>
+          </li>
+        ))}
+        {!adding && (
+          <li>
+            <button type="button" className="topic add" onClick={() => setAdding(true)}>
+              <Icon name="plus" size={20} />
+              <span>Своя тема</span>
+            </button>
+          </li>
+        )}
       </ul>
+
+      {adding && (
+        <form className="topic-form" onSubmit={submit}>
+          <label className="field" htmlFor="new-topic">
+            О чём хотите поговорить?
+          </label>
+          <input
+            id="new-topic"
+            ref={inputRef}
+            type="text"
+            value={draft}
+            maxLength={MAX_TOPIC_CHARS}
+            placeholder="Например: дача и огород"
+            onChange={(e) => {
+              setDraft(e.target.value)
+              setError(null)
+            }}
+          />
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="topic-form-btns">
+            <button type="button" className="btn secondary" onClick={cancel}>
+              Отмена
+            </button>
+            <button type="submit" className="btn">
+              Добавить
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   )
 }

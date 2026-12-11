@@ -1,6 +1,7 @@
+import { MAX_CUSTOM_TOPICS, makeTopic, TOPICS, type Topic } from '../data/topics'
 import type { ChatMsg, Profile, Word } from './types'
 
-const K = { profile: 'profile', words: 'words', chat: 'chat', code: 'code', seeded: 'seeded' }
+const K = { profile: 'profile', words: 'words', chat: 'chat', code: 'code', seeded: 'seeded', topics: 'topics' }
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -81,4 +82,29 @@ export function clearCode(): void {
   } catch {
     /* ignore */
   }
+}
+
+export function loadTopics(): Topic[] {
+  const t = read<Topic[]>(K.topics, [])
+  return Array.isArray(t) ? t.filter((x) => x && typeof x.id === 'string' && typeof x.ru === 'string' && x.ru.trim()) : []
+}
+
+export type AddTopicResult = { topics: Topic[]; error: string | null }
+
+// Добавляет свою тему. Пустые, повторы (в том числе встроенных тем) и лишние сверх лимита не добавляются.
+export function addTopic(name: string): AddTopicResult {
+  const topics = loadTopics()
+  const t = makeTopic(name)
+  if (!t.ru) return { topics, error: 'Напишите, о чём хотите поговорить' }
+  const key = t.ru.toLowerCase()
+  if ([...TOPICS, ...topics].some((x) => x.ru.toLowerCase() === key)) return { topics, error: 'Такая тема уже есть' }
+  if (topics.length >= MAX_CUSTOM_TOPICS) return { topics, error: `Можно добавить до ${MAX_CUSTOM_TOPICS} своих тем` }
+  const next = [...topics, t]
+  return write(K.topics, next) ? { topics: next, error: null } : { topics, error: STORAGE_FULL }
+}
+
+export function removeTopic(id: string): Topic[] {
+  const next = loadTopics().filter((t) => t.id !== id)
+  write(K.topics, next)
+  return next
 }

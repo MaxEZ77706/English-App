@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addWord, addWordChecked, saveChat, saveWords, MAX_CHAT_MESSAGES, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode, isSeeded, markSeeded } from './storage'
+import { addTopic, loadTopics, removeTopic, addWord, addWordChecked, saveChat, saveWords, MAX_CHAT_MESSAGES, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode, isSeeded, markSeeded } from './storage'
 
 beforeEach(() => localStorage.clear())
 
@@ -59,5 +59,33 @@ describe('storage when setItem throws (quota)', () => {
     expect(markSeeded()).toBe(false)
     expect(addWordChecked('cat', 'кошка').ok).toBe(false)
     expect(() => addWord('dog', 'собака')).not.toThrow()
+  })
+})
+
+describe('custom topics', () => {
+  it('adds, trims, persists and removes a topic', () => {
+    const r = addTopic('  Рыбалка   на  даче ')
+    expect(r.error).toBeNull()
+    expect(r.topics).toHaveLength(1)
+    expect(r.topics[0].ru).toBe('Рыбалка на даче')
+    expect(loadTopics()).toEqual(r.topics)
+    expect(removeTopic(r.topics[0].id)).toEqual([])
+    expect(loadTopics()).toEqual([])
+  })
+  it('rejects empty names, duplicates of built-in or own topics, and too many', () => {
+    expect(addTopic('   ').error).toBe('Напишите, о чём хотите поговорить')
+    expect(addTopic('магазин').error).toBe('Такая тема уже есть')
+    addTopic('Сад')
+    expect(addTopic('САД').error).toBe('Такая тема уже есть')
+    for (let i = 0; i < 11; i++) addTopic(`Тема ${i}`)
+    expect(loadTopics()).toHaveLength(12)
+    expect(addTopic('Ещё одна').error).toBe('Можно добавить до 12 своих тем')
+  })
+  it('cuts long names and ignores broken stored data', () => {
+    expect(addTopic('а'.repeat(80)).topics[0].ru).toHaveLength(40)
+    localStorage.setItem('topics', '{bad')
+    expect(loadTopics()).toEqual([])
+    localStorage.setItem('topics', JSON.stringify([null, { id: 'x', ru: '' }, { id: 'y', ru: 'Кино', en: 'Кино', icon: 'chat', tone: 'gray' }]))
+    expect(loadTopics().map((t) => t.ru)).toEqual(['Кино'])
   })
 })
