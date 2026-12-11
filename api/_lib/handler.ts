@@ -161,6 +161,26 @@ export async function handleCheck(
   }
 }
 
+export type TranslateDeps = BaseDeps & { translate: (text: string) => Promise<string> }
+
+export async function handleTranslate(
+  req: { code: string | undefined; body: unknown },
+  deps: TranslateDeps,
+): Promise<Result> {
+  const denied = gate(req.code, deps)
+  if (denied) return denied
+  if (typeof req.body !== 'object' || req.body === null) return bad
+  const { text } = req.body as Record<string, unknown>
+  if (typeof text !== 'string' || !text.trim() || text.length > MAX_CHECK_CHARS) return bad
+  const over = takeQuota('translate', req.code, deps)
+  if (over) return over
+  try {
+    return { status: 200, json: { text: await deps.translate(text.trim()) } }
+  } catch {
+    return { status: 502, json: { error: 'upstream' } }
+  }
+}
+
 /* ---------- Голос учителя (ElevenLabs) ---------- */
 
 const MAX_TTS_CHARS = 400

@@ -232,3 +232,37 @@ test('one failed sentence does not end the lesson', async () => {
   expect(el.textContent).toContain('Закончить')
   expect(f.mic.stopped).toBe(false)
 })
+
+test('lesson on a chosen topic: translation under English lines, colored correction, time counted', async () => {
+  localStorage.clear()
+  talkReplies = [['Hello! Do you like coffee? ', 'Вы любите кофе?'], ['Good!']]
+  stubServer(JSON.stringify({ correction: { fixed: 'I like coffee.', explanation: 'like без -s после I.' } }))
+  const translate = vi.fn(async () => 'Привет! Вы любите кофе? Вы любите кофе?')
+  const f = fakes({ translate })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const topic = { id: 'food', ru: 'Еда и кафе', en: 'Food and cafes', icon: 'cup' as const, tone: 'amber' }
+  act(() => createRoot(el).render(<Voice profile={profile} code="c" onBadCode={vi.fn()} deps={f.deps} topic={topic} />))
+  expect(el.textContent).toContain('Еда и кафе')
+  click(el, 'Начать урок')
+  await flush()
+
+  expect(talkBodies()[0].messages[0].content).toContain('chose the topic "Food and cafes"')
+  // A2: перевод включён сразу и запрашивается, когда реплика дописана.
+  expect(translate).toHaveBeenCalledWith('c', 'Hello! Do you like coffee? Вы любите кофе?')
+  expect(el.querySelector('.tr')?.textContent).toBe('Привет! Вы любите кофе? Вы любите кофе?')
+
+  f.finishSpeech()
+  await wait(350)
+  act(() => f.scribe().onCommitted('I likes coffee'))
+  await flush()
+  expect(el.querySelector('.said del')?.textContent).toBe('likes')
+  expect(el.querySelector('.said ins')?.textContent).toBe('like')
+
+  click(el, 'Закончить')
+  expect(Object.keys(JSON.parse(localStorage.getItem('activity') ?? '{}'))).toHaveLength(1)
+
+  // Перевод можно выключить.
+  click(el, 'Перевод')
+  expect(el.querySelector('.tr')).toBeNull()
+})

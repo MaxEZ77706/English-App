@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { LESSON_START, type Correction } from '../lib/prompt'
+import Icon from '../components/Icon'
+import type { Topic } from '../data/topics'
+import { addPractice } from '../lib/activity'
+import { wordDiff } from '../lib/diff'
+import { lessonStart, type Correction } from '../lib/prompt'
+import { markEnglish } from '../lib/teacher/lang'
 import Face from '../components/Face'
 import Said from '../components/Said'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
 import { openScribe, type Scribe, type ScribeHandlers } from '../lib/teacher/scribe'
 import type { Profile } from '../lib/types'
-import { checkPhrase, fetchTts, getSttToken, splitSentences, talk, type Turn, type VoiceError } from '../lib/voice'
+import { checkPhrase, fetchTts, getSttToken, splitSentences, talk, translateLine, type Turn, type VoiceError } from '../lib/voice'
 
 type Item = {
   id: number
@@ -53,6 +58,7 @@ export type VoiceDeps = {
   ): Player
   getSttToken(code: string): Promise<string>
   supported(): boolean
+  translate?(code: string, text: string): Promise<string>
 }
 
 const realDeps: VoiceDeps = {
@@ -62,6 +68,24 @@ const realDeps: VoiceDeps = {
   createPlayer,
   getSttToken,
   supported: micSupported,
+  translate: (code, text) => translateLine(code, text),
+}
+
+const hasEnglish = (text: string) => markEnglish(text).some((p) => p.en)
+
+// Фраза ученика: если есть исправление — лишнее зачёркнуто красным, нужное подсвечено зелёным.
+function Mine({ text, correction }: { text: string; correction?: Correction | null }) {
+  if (!correction) return <>{text}</>
+  return (
+    <>
+      {wordDiff(text, correction.fixed).map((p, i) => (
+        <span key={i}>
+          {i > 0 && ' '}
+          {p.kind === 'same' ? p.text : p.kind === 'del' ? <del>{p.text}</del> : <ins>{p.text}</ins>}
+        </span>
+      ))}
+    </>
+  )
 }
 
 export default function Voice({
@@ -70,17 +94,32 @@ export default function Voice({
   onBadCode,
   active = true,
   deps = realDeps,
+  topic = null,
+  onClearTopic,
 }: {
   profile: Profile
   code: string
   onBadCode: () => void
   active?: boolean
   deps?: VoiceDeps
+  topic?: Topic | null
+  onClearTopic?: () => void
 }) {
   const [items, setItems] = useState<Item[]>([])
   const [phase, setPhase] = useState<Phase>('idle')
   const [interim, setInterim] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
+  const beginner = profile.level === 'A1' || profile.level === 'A2'
+  const [showTr, setShowTr] = useState(beginner)
+  const [tr, setTr] = useState<Record<number, string>>({})
+  const trAsked = useRef(new Set<number>())
+  const streamingRef = useRef<number | null>(null)
+  const topicRef = useRef(topic)
+  const showTrRef = useRef(showTr)
+  useEffect(() => {
+    topicRef.current = topic
+    showTrRef.current = showTr
+  }, [topic, showTr])
 
   const itemsRef = useRef<Item[]>([])
   const phaseRef = useRef<Phase>('idle')
@@ -101,6 +140,22 @@ export default function Voice({
   const wakeRef = useRef<{ release(): Promise<void> } | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const faceRef = useRef<SVGSVGElement>(null)
+
+  function translate(id: number, text: string) {
+    if (!deps.translate || trAsked.current.has(id) || !hasEnglish(text)) return
+    trAsked.current.add(id)
+    deps.translate(code, text).then(
+      (t) => setTr((prev) => ({ ...prev, [id]: t })),
+      () => trAsked.current.delete(id),
+    )
+  }
+
+  // Перевод включили посреди урока — переводим уже сказанное.
+  useEffect(() => {
+    if (!showTr) return
+    for (const it of itemsRef.current)
+      if (it.role === 'assistant' && !it.hidden && it.text.trim() && it.id !== streamingRef.current) translate(it.id, it.text)
+  }, [showTr])
 
   const setAll = (next: Item[]) => {
     itemsRef.current = next
@@ -185,7 +240,11 @@ export default function Voice({
     watchRef.current = undefined
     void wakeRef.current?.release().catch(() => {})
     wakeRef.current = null
-    if (wasRunning) dropEmptyBot()
+    if (wasRunning) {
+      dropEmptyBot()
+      if (startedAtRef.current > 0) addPractice((Date.now() - startedAtRef.current) / 1000)
+    }
+    startedAtRef.current = 0
     go('idle')
     if (message) setNotice(message)
   }
@@ -220,12 +279,13 @@ export default function Voice({
     const turn = turnRef.current
     const userItem: Item =
       text === null
-        ? { id: nextId.current++, role: 'user', text: LESSON_START, hidden: true }
+        ? { id: nextId.current++, role: 'user', text: lessonStart(topicRef.current?.en), hidden: true }
         : { id: nextId.current++, role: 'user', text }
     const history: Turn[] = [...itemsRef.current, userItem]
       .filter((it) => it.text.trim())
       .map((it) => ({ role: it.role, text: it.text }))
     const botItem: Item = { id: nextId.current++, role: 'assistant', text: '' }
+    streamingRef.current = botItem.id
     setAll([...itemsRef.current, userItem, botItem])
     go('thinking')
 
@@ -267,6 +327,8 @@ export default function Voice({
     }
     if (turn !== turnRef.current) return
     abortRef.current = null
+    streamingRef.current = null
+    if (showTrRef.current) translate(botItem.id, shown)
     if (buf.trim()) {
       player.say(buf.trim())
       go('speaking')
@@ -385,6 +447,8 @@ export default function Voice({
     if (items.length > 0 && !window.confirm('Начать новый урок? Этот разговор исчезнет с экрана.')) return
     setAll([])
     setNotice(null)
+    setTr({})
+    trAsked.current.clear()
   }
 
   if (!deps.supported()) {
@@ -406,12 +470,26 @@ export default function Voice({
   return (
     <div className={`chat call ${running ? 'on' : 'off'}`}>
       <h1 className="sr-only">Урок</h1>
-      <div className="call-stage">
+      <div className="call-top">
+        {topic ? (
+          <span className="call-topic">
+            {topic.ru}
+            {!running && onClearTopic && (
+              <button type="button" className="topic-x" aria-label="Убрать тему" onClick={onClearTopic}>
+                <Icon name="close" size={18} />
+              </button>
+            )}
+          </span>
+        ) : (
+          <span className="call-topic free">Свободный разговор</span>
+        )}
         {!running && visible.length > 0 && (
           <button type="button" className="call-new" onClick={clear}>
             Новый урок
           </button>
         )}
+      </div>
+      <div className="call-stage">
         <div className="orb" data-phase={phase} aria-hidden="true">
           <span className="orb-ring r2" />
           <span className="orb-ring r1" />
@@ -428,16 +506,19 @@ export default function Voice({
       <div className="chat-list call-list" aria-live="polite">
         {visible.length === 0 && !running && (
           <div className="call-intro">
-            <p>Анна поздоровается и начнёт урок. Отвечайте голосом по-английски.</p>
             <p>
-              Не знаете слово — скажите его по-русски, Анна подскажет. Закончили фразу — просто помолчите секунду.
+              {topic ? `Анна начнёт урок на тему «${topic.ru}».` : 'Анна поздоровается и предложит тему.'} Отвечайте
+              голосом по-английски.
             </p>
+            <p>Не знаете слово — скажите его по-русски, Анна подскажет. Закончили фразу — просто помолчите секунду.</p>
           </div>
         )}
         {visible.map((it) =>
           it.role === 'user' ? (
             <div key={it.id} className="line me">
-              <div className="said">{it.text}</div>
+              <div className="said">
+                <Mine text={it.text} correction={it.correction} />
+              </div>
               {it.correction && (
                 <div className="fix">
                   <div className="fix-label">Лучше сказать</div>
@@ -459,6 +540,7 @@ export default function Voice({
                   <span />
                 </span>
               )}
+              {showTr && tr[it.id] && <div className="tr">{tr[it.id]}</div>}
             </div>
           ),
         )}
@@ -476,30 +558,48 @@ export default function Voice({
       </div>
 
       <div className="call-controls">
-        {running ? (
-          <>
-            {(phase === 'speaking' || phase === 'thinking') && (
-              <button type="button" className="round-btn soft" onClick={interrupt}>
-                <span className="round" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="28" height="28"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-6.5v-1a1.5 1.5 0 0 1 3 0V12m0-5.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2a6 6 0 0 1-5.2-3l-2.6-4.6a1.5 1.5 0 0 1 2.6-1.5L8 13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                </span>
-                Перебить
-              </button>
-            )}
-            <button type="button" className="round-btn end" onClick={() => stopAll()}>
-              <span className="round" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="30" height="30"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.2 2.6-3.6-1.4v-2.6a10 10 0 0 0-6.4 0v2.6l-3.6 1.4z" fill="currentColor"/></svg>
-              </span>
-              Закончить
-            </button>
-          </>
-        ) : (
-          <button type="button" className="round-btn start" onClick={() => void start()}>
+        <button
+          type="button"
+          className={`round-btn side${showTr ? ' pressed' : ''}`}
+          aria-pressed={showTr}
+          onClick={() => setShowTr((v) => !v)}
+        >
+          <span className="round" aria-hidden="true">
+            <Icon name="translate" size={24} />
+          </span>
+          Перевод
+        </button>
+        {!running ? (
+          <button type="button" className="round-btn main" onClick={() => void start()}>
             <span className="round" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="32" height="32"><path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zm-6 9a6 6 0 0 0 12 0M12 18v3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
+              <Icon name="mic" size={34} />
             </span>
             Начать урок
           </button>
+        ) : phase === 'speaking' || phase === 'thinking' ? (
+          <button type="button" className="round-btn main" onClick={interrupt}>
+            <span className="round" aria-hidden="true">
+              <Icon name="hand" size={32} />
+            </span>
+            Перебить
+          </button>
+        ) : (
+          <div className={`round-btn main mic-live${phase === 'listening' ? ' hot' : ''}`} aria-hidden="true">
+            <span className="round">
+              <Icon name="mic" size={34} />
+            </span>
+            {phase === 'listening' ? 'Говорите' : 'Минутку'}
+          </div>
+        )}
+        {running ? (
+          <button type="button" className="round-btn side end" onClick={() => stopAll()}>
+            <span className="round" aria-hidden="true">
+              <Icon name="hangup" size={26} />
+            </span>
+            Закончить
+          </button>
+        ) : (
+          <span className="round-btn side ghost" aria-hidden="true" />
         )}
       </div>
     </div>

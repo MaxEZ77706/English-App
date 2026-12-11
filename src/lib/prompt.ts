@@ -142,6 +142,17 @@ export const CHECK_SCHEMA = {
 // Первая «реплика ученика»: модель не может начать диалог сама, поэтому урок открывает служебная фраза.
 export const LESSON_START = '[The student has just joined the voice lesson. Greet them warmly and start the lesson.]'
 
+// Начало урока на выбранную тему (тема на английском, чтобы модель не путалась).
+export function lessonStart(topic?: string): string {
+  if (!topic) return LESSON_START
+  return `[The student has just joined the voice lesson and chose the topic "${topic}". Greet them warmly and start the lesson on this topic.]`
+}
+
+// Перевод реплики учителя для подписи под ней.
+export const TRANSLATE_PROMPT = `You translate an English teacher's spoken line for a Russian-speaking student.
+Translate the whole line into natural, simple Russian (Cyrillic). Keep Russian parts as they are.
+Output only the translation, no quotes, no comments.`
+
 // Сколько русского и английского в речи учителя — по уровню ученика.
 const LANGUAGE_MIX: Record<Profile['level'], string> = {
   A1: `The student is a complete beginner and understands almost no spoken English.

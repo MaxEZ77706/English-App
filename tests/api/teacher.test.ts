@@ -107,3 +107,19 @@ describe('voice per language', () => {
     expect(pickVoice(env)).toBe('main')
   })
 })
+
+describe('translate', () => {
+  it('checks the code, validates text and returns the translation', async () => {
+    const { handleTranslate } = await import('../../api/_lib/handler')
+    const deps = { accessCode: 'secret', limit: 2, counter: new Map(), translate: vi.fn(async () => 'Вы пьёте кофе?') }
+    expect((await handleTranslate({ code: 'x', body: { text: 'Hi' } }, deps)).status).toBe(401)
+    expect((await handleTranslate({ code: 'secret', body: { text: '' } }, deps)).status).toBe(400)
+    const ok = await handleTranslate({ code: 'secret', body: { text: ' Do you drink coffee? ' } }, deps)
+    expect(ok).toEqual({ status: 200, json: { text: 'Вы пьёте кофе?' } })
+    expect(deps.translate).toHaveBeenCalledWith('Do you drink coffee?')
+    await handleTranslate({ code: 'secret', body: { text: 'a' } }, deps)
+    expect((await handleTranslate({ code: 'secret', body: { text: 'b' } }, deps)).status).toBe(429)
+    const broken = { ...deps, counter: new Map(), translate: vi.fn(async () => { throw new Error('x') }) }
+    expect((await handleTranslate({ code: 'secret', body: { text: 'Hi' } }, broken)).status).toBe(502)
+  })
+})

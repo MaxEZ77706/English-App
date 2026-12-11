@@ -4,13 +4,16 @@ import type { Profile as ProfileData } from './lib/types'
 import Icon, { type IconName } from './components/Icon'
 import Chat from './screens/Chat'
 import CodeScreen from './screens/CodeScreen'
+import type { Topic } from './data/topics'
 import Dictionary from './screens/Dictionary'
+import Home from './screens/Home'
 import Onboarding from './screens/Onboarding'
 import Profile from './screens/Profile'
 import Voice from './screens/Voice'
 
-type Tab = 'voice' | 'chat' | 'dict' | 'profile'
+type Tab = 'home' | 'voice' | 'chat' | 'dict' | 'profile'
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'home', label: 'Главная', icon: 'home' },
   { id: 'voice', label: 'Урок', icon: 'call' },
   { id: 'chat', label: 'Чат', icon: 'chat' },
   { id: 'dict', label: 'Словарь', icon: 'book' },
@@ -20,7 +23,8 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 export default function App() {
   const [code, setCode] = useState<string | null>(loadCode)
   const [profile, setProfile] = useState<ProfileData | null>(loadProfile)
-  const [tab, setTab] = useState<Tab>('voice')
+  const [tab, setTab] = useState<Tab>('home')
+  const [topic, setTopic] = useState<Topic | null>(null)
 
   const [notice, setNotice] = useState<string | undefined>()
 
@@ -58,8 +62,24 @@ export default function App() {
 
   return (
     <div className="with-tabs">
+      <div hidden={tab !== 'home'}>
+        <Home
+          active={tab === 'home'}
+          onTalk={(t) => {
+            setTopic(t)
+            setTab('voice')
+          }}
+        />
+      </div>
       <div hidden={tab !== 'voice'}>
-        <Voice profile={profile} code={code} onBadCode={() => dropCode(true)} active={tab === 'voice'} />
+        <Voice
+          profile={profile}
+          code={code}
+          onBadCode={() => dropCode(true)}
+          active={tab === 'voice'}
+          topic={topic}
+          onClearTopic={() => setTopic(null)}
+        />
       </div>
       <div hidden={tab !== 'chat'}>
         <Chat profile={profile} code={code} onBadCode={() => dropCode(true)} active={tab === 'chat'} />

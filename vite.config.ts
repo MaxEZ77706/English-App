@@ -4,8 +4,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import type { ServerResponse } from 'node:http'
 import { createSttToken, pickVoice, synthesize } from './api/_lib/eleven.ts'
-import { handle, handleCheck, handleSttToken, handleTts, runTalk } from './api/_lib/handler.ts'
-import { callCheck, callClaude, streamClaude } from './api/_lib/model.ts'
+import { handle, handleCheck, handleSttToken, handleTranslate, handleTts, runTalk } from './api/_lib/handler.ts'
+import { callCheck, callClaude, callTranslate, streamClaude } from './api/_lib/model.ts'
 
 // Только для `npm run dev`: отдаёт /api/chat, /api/check и /api/talk без Vercel CLI.
 // Переменные читаются из .env.local без префикса VITE_, поэтому в клиент не попадают.
@@ -13,6 +13,7 @@ function devApi(env: Record<string, string>): Plugin {
   const counters = {
     chat: new Map<string, number>(),
     check: new Map<string, number>(),
+    translate: new Map<string, number>(),
     talk: new Map<string, number>(),
     stt: new Map<string, number>(),
     tts: new Map<string, number>(),
@@ -60,6 +61,11 @@ function devApi(env: Record<string, string>): Plugin {
           { code, body },
           { ...base(counters.check), callModel: (system, msgs) => callCheck(apiKey, system, msgs) },
         )
+        sendJson(res, out.status, out.json)
+      })
+      route('/api/translate', async (code, body, res) => {
+        const b = base(counters.translate)
+        const out = await handleTranslate({ code, body }, { ...b, limit: b.limit * 4, translate: (text) => callTranslate(apiKey, text) })
         sendJson(res, out.status, out.json)
       })
       route('/api/stt-token', async (code, _body, res) => {

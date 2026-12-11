@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { CHECK_SCHEMA, REPLY_SCHEMA } from '../../src/lib/prompt.js'
+import { CHECK_SCHEMA, REPLY_SCHEMA, TRANSLATE_PROMPT } from '../../src/lib/prompt.js'
 import type { ChatMsg } from './handler.js'
 
 export const MODEL = 'claude-haiku-5-5'
@@ -48,6 +48,25 @@ export async function callCheck(apiKey: string, system: string, msgs: ChatMsg[])
   const block = res.content.find((b) => b.type === 'text')
   if (!block || block.type !== 'text' || !block.text) throw new Error('no text block')
   return block.text
+}
+
+// Перевод одной реплики учителя на русский: коротко и быстро.
+export async function callTranslate(apiKey: string, text: string): Promise<string> {
+  const client = new Anthropic({ apiKey })
+  const res = await client.messages.create({
+    model: MODEL,
+    max_tokens: 400,
+    system: TRANSLATE_PROMPT,
+    messages: [{ role: 'user', content: text }],
+    thinking: { type: 'disabled' },
+    output_config: { effort: 'low' },
+  })
+  if (res.stop_reason === 'max_tokens' || res.stop_reason === 'refusal') {
+    throw new Error(`model stopped: ${res.stop_reason}`)
+  }
+  const block = res.content.find((b) => b.type === 'text')
+  if (!block || block.type !== 'text' || !block.text.trim()) throw new Error('no text block')
+  return block.text.trim()
 }
 
 // Голосовая реплика потоком: короткая, без «размышлений», чтобы озвучка началась как можно раньше.

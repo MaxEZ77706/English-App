@@ -93,3 +93,11 @@ describe('buildVoicePrompt', () => {
     }
   })
 })
+
+describe('lessonStart', () => {
+  it('names the chosen topic, or starts a free lesson', async () => {
+    const { lessonStart, LESSON_START } = await import('./prompt')
+    expect(lessonStart()).toBe(LESSON_START)
+    expect(lessonStart('Food and cafes')).toContain('chose the topic "Food and cafes"')
+  })
+})

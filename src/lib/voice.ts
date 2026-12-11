@@ -86,6 +86,13 @@ export async function checkPhrase(code: string, profile: Profile, text: string, 
   return typeof data.raw === 'string' ? parseCheck(data.raw) : null
 }
 
+export async function translateLine(code: string, text: string, signal?: AbortSignal): Promise<string> {
+  const res = await post('/api/translate', code, { text: text.slice(0, 500) }, signal)
+  const data = (await res.json()) as { text?: unknown }
+  if (typeof data.text !== 'string') throw new Error('server')
+  return data.text
+}
+
 export async function getSttToken(code: string): Promise<string> {
   const res = await post('/api/stt-token', code, {})
   const data = (await res.json()) as { token?: unknown }
