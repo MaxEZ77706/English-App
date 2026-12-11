@@ -94,6 +94,19 @@ describe('buildVoicePrompt', () => {
   })
 })
 
+describe('buildVoicePrompt honesty and patience', () => {
+  it('admits being an AI, knows the real lesson limits and stops drilling one phrase', () => {
+    for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
+      const p = buildVoicePrompt({ age: 65, level })
+      expect(p).toContain('you are an AI English teacher named Anna')
+      expect(p).toContain('up to 30 minutes')
+      expect(p).toContain('about 60 seconds')
+      expect(p).toContain('Never ask the student to repeat the same phrase more than twice')
+      expect(p).toContain('speech recognition errors, not the student')
+    }
+  })
+})
+
 describe('lessonStart', () => {
   it('names the chosen topic, or starts a free lesson', async () => {
     const { lessonStart, LESSON_START } = await import('./prompt')

@@ -3,7 +3,7 @@ import Icon from '../components/Icon'
 import type { Topic } from '../data/topics'
 import { addPractice } from '../lib/activity'
 import { wordDiff } from '../lib/diff'
-import { lessonStart, type Correction } from '../lib/prompt'
+import { LESSON_MINUTES, SILENCE_SECONDS, lessonStart, type Correction } from '../lib/prompt'
 import { markEnglish } from '../lib/teacher/lang'
 import Face from '../components/Face'
 import Said from '../components/Said'
@@ -23,8 +23,8 @@ type Item = {
 
 type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 
-const SILENCE_MS = 60_000
-const SESSION_MS = 30 * 60_000
+const SILENCE_MS = SILENCE_SECONDS * 1000
+const SESSION_MS = LESSON_MINUTES * 60_000
 const AFTER_SPEECH_MS = 300
 const STUCK_MS = 45_000 // учитель «думает» или «говорит» дольше — что-то зависло
 const FATAL = new Set(['bad_code', 'limit', 'voice_off'])
