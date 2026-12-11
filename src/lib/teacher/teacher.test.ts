@@ -3,7 +3,7 @@ import { createPlayer } from './player'
 import { openScribe, pcmToBase64, scribeUrl } from './scribe'
 
 describe('scribe', () => {
-  it('builds the realtime URL with mixed-language mode and silence commits', () => {
+  it('builds the realtime URL with English first, Russian as fallback, and silence commits', () => {
     const u = new URL(scribeUrl('sutkn_1'))
     expect(u.origin + u.pathname).toBe('wss://api.elevenlabs.io/v1/speech-to-text/realtime')
     expect(Object.fromEntries(u.searchParams)).toMatchObject({
@@ -11,8 +11,10 @@ describe('scribe', () => {
       token: 'sutkn_1',
       audio_format: 'pcm_16000',
       commit_strategy: 'vad',
-      multilang_mode: 'true',
+      language_code: 'en',
     })
+    expect(u.searchParams.getAll('secondary_languages')).toEqual(['ru'])
+    expect(u.searchParams.has('multilang_mode')).toBe(false)
   })
 
   it('encodes PCM as little-endian base64', () => {

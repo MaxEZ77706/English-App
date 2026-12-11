@@ -1,4 +1,5 @@
-// Распознавание речи ElevenLabs Scribe v3 Live: понимает русский и английский вперемешку.
+// Распознавание речи ElevenLabs Scribe v3 Live: английский — основной язык, русский — запасной.
+// Режим автоопределения (multilang_mode) записывал короткие английские слова с акцентом кириллицей («Шап» вместо shop).
 
 export type ScribeHandlers = {
   onPartial(text: string): void
@@ -15,8 +16,9 @@ export function scribeUrl(token: string): string {
     audio_format: 'pcm_16000',
     commit_strategy: 'vad',
     vad_silence_threshold_secs: '1.5',
-    multilang_mode: 'true',
+    language_code: 'en',
   })
+  q.append('secondary_languages', 'ru')
   return `wss://api.elevenlabs.io/v1/speech-to-text/realtime?${q}`
 }
 
