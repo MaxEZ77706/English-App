@@ -28,6 +28,15 @@ export function speak(text: string, lang = 'en-US'): void {
     const u = new SpeechSynthesisUtterance(text)
     u.lang = lang
     u.rate = 0.9
+    // Без явного выбора браузер иногда берёт русский или «роботный» голос.
+    const voices = window.speechSynthesis.getVoices?.() ?? []
+    const prefix = lang.slice(0, 2)
+    const mine = voices.filter((v) => v.lang?.toLowerCase().startsWith(prefix))
+    const best =
+      mine.find((v) => /natural|google|samantha|siri|enhanced|premium/i.test(v.name) && v.lang?.startsWith(lang)) ??
+      mine.find((v) => v.lang === lang) ??
+      mine[0]
+    if (best) u.voice = best
     window.speechSynthesis.speak(u)
   } catch {
     /* ignore */

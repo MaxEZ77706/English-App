@@ -65,7 +65,7 @@ export default function App() {
         <Chat profile={profile} code={code} onBadCode={() => dropCode(true)} active={tab === 'chat'} />
       </div>
       <div hidden={tab !== 'dict'}>
-        <Dictionary profile={profile} active={tab === 'dict'} />
+        <Dictionary profile={profile} code={code} active={tab === 'dict'} />
       </div>
       <div hidden={tab !== 'profile'}>
         <Profile

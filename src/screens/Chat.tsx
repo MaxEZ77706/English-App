@@ -2,7 +2,8 @@ import Icon from '../components/Icon'
 import Said from '../components/Said'
 import { useEffect, useRef, useState } from 'react'
 import { sendChat, type ChatError } from '../lib/api'
-import { canListen, listen, speak } from '../lib/speech'
+import { readAloud } from '../lib/readAloud'
+import { canListen, listen } from '../lib/speech'
 import { addWordChecked, loadChat, loadWords, saveChat, STORAGE_FULL } from '../lib/storage'
 import type { ChatMsg, Profile } from '../lib/types'
 
@@ -154,7 +155,7 @@ export default function Chat({
             <div key={i} className="msg bot">
               <div className="bubble">
                 <Said text={m.text} />
-                <button type="button" className="speak" aria-label="Прослушать" onClick={() => speak(m.text)}>
+                <button type="button" className="speak" aria-label="Прослушать" onClick={() => readAloud(code, m.text)}>
                   <Icon name="speaker" size={22} />
                 </button>
               </div>

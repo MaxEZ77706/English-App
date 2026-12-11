@@ -1,6 +1,7 @@
 import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { LEVEL_WORDS } from '../data/words'
+import { readAloud } from '../lib/readAloud'
 import { speak } from '../lib/speech'
 import { addWordChecked, isSeeded, loadWords, markSeeded, saveWords, STORAGE_FULL } from '../lib/storage'
 import { dueWords, review } from '../lib/srs'
@@ -58,7 +59,8 @@ interface Session {
   remembered: number
 }
 
-export default function Dictionary({ profile, active }: { profile: Profile; active: boolean }) {
+export default function Dictionary({ profile, active, code }: { profile: Profile; active: boolean; code?: string }) {
+  const say = (text: string) => (code ? readAloud(code, text) : speak(text))
   const [init] = useState(() => seedAndLoad(profile.level))
   const [words, setWords] = useState<Word[]>(init.words)
   const [saveError, setSaveError] = useState<string | null>(init.ok ? null : STORAGE_FULL)
@@ -176,7 +178,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
         <div className="flash">
           <div className="flash-word">
             {card.word}
-            <button type="button" className="speak" aria-label="Прослушать" onClick={() => speak(card.word)}>
+            <button type="button" className="speak" aria-label="Прослушать" onClick={() => say(card.word)}>
               <Icon name="speaker" size={26} />
             </button>
           </div>
@@ -246,7 +248,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
                 Выучено на {w.box} из 5
               </div>
             </div>
-            <button type="button" className="speak" aria-label="Прослушать" onClick={() => speak(w.word)}>
+            <button type="button" className="speak" aria-label="Прослушать" onClick={() => say(w.word)}>
               <Icon name="speaker" size={22} />
             </button>
             <button type="button" className="del" aria-label={`Удалить ${w.word}`} onClick={() => remove(w)}>
