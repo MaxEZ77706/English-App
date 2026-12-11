@@ -3,6 +3,7 @@ const BASE = 'https://api.elevenlabs.io'
 
 export const DEFAULT_VOICE_ID = 'EXAVITQu4vr4xnSDxMaL' // стандартный голос Sarah
 export const SESSION_SECONDS = 1800
+const VOICE_SEED = 4242
 
 // Голос говорит на чужом языке со своим родным акцентом, поэтому русские куски можно озвучивать
 // отдельным русским голосом (ELEVENLABS_VOICE_ID_RU). Без него всё читает основной голос.
@@ -39,7 +40,10 @@ export async function synthesize(
       model_id: 'eleven_flash_v2_5',
       // Принудительный язык: иначе русское может прозвучать с английским акцентом.
       ...(lang ? { language_code: lang } : {}),
-      voice_settings: { stability: 0.5, similarity_boost: 0.75, speed: 0.9 },
+      // Каждая фраза озвучивается отдельным запросом. При стабильности 0.5 тембр заметно плавал от фразы к фразе,
+      // поэтому голос держим стабильнее и с постоянным seed, чтобы Анна звучала одинаково весь урок.
+      voice_settings: { stability: 0.8, similarity_boost: 0.85, speed: 0.9 },
+      seed: VOICE_SEED,
     }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
   })
