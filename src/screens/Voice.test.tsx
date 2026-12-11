@@ -117,7 +117,7 @@ test('teacher opens the lesson, then a mixed Russian/English phrase gets a spoke
   expect(el.textContent).not.toContain('joined the voice lesson')
   expect(f.said).toEqual(['Hello!', 'Today we talk about shopping.', 'What do you want to buy?'])
   expect(f.mic.muted).toBe(true) // пока учитель говорит, микрофон молчит
-  expect(el.textContent).toContain('Учитель говорит')
+  expect(el.textContent).toContain('Анна говорит')
 
   f.finishSpeech()
   await wait(350)

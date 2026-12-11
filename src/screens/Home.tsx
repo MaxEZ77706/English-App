@@ -5,10 +5,10 @@ import { TOPICS, type Topic } from '../data/topics'
 import { DAILY_GOAL_MIN, lastWeek, loadActivity, minutesOn, streak } from '../lib/activity'
 
 function greeting(h: number): string {
-  if (h < 5) return 'Доброй ночи!'
-  if (h < 12) return 'Доброе утро!'
-  if (h < 18) return 'Добрый день!'
-  return 'Добрый вечер!'
+  if (h < 5) return 'Доброй ночи'
+  if (h < 12) return 'Доброе утро'
+  if (h < 18) return 'Добрый день'
+  return 'Добрый вечер'
 }
 
 function daysWord(n: number): string {
@@ -35,45 +35,64 @@ export default function Home({ active, onTalk }: { active: boolean; onTalk: (top
   const today = minutesOn(activity, now)
   const week = lastWeek(activity, now)
 
+  const goal = Math.min(100, Math.round((today / DAILY_GOAL_MIN) * 100))
+
   return (
     <div className="home">
-      <section className="home-hero">
-        <p className="home-hello">{greeting(now.getHours())}</p>
-        <h1>{days > 0 ? `Занимаемся ${days} ${daysWord(days)} подряд` : 'Начнём сегодня?'}</h1>
+      <h1 className="home-title">{greeting(now.getHours())}</h1>
+
+      <section className="streak-card" aria-label="Ваши занятия">
+        <div className="streak-head">
+          {days > 0 ? (
+            <>
+              <span className="streak-label">Занимаемся</span>
+              <span className="streak-num">
+                {days} {daysWord(days)} подряд
+              </span>
+            </>
+          ) : (
+            <span className="streak-num">Начнём сегодня</span>
+          )}
+        </div>
         <ol className="week" aria-label="Последние 7 дней">
           {week.map((d) => (
             <li key={d.key} className={`${d.active ? 'on' : ''}${d.today ? ' today' : ''}`}>
-              <span className="bar" />
+              <span className="day-mark">{d.active && <Icon name="check" size={20} />}</span>
               <span className="wd">{DAY_LETTERS[new Date(`${d.key}T12:00:00`).getDay()]}</span>
               <span className="sr-only">{d.active ? 'занимались' : 'не занимались'}</span>
             </li>
           ))}
         </ol>
-        <p className="home-goal">
-          Сегодня {Math.min(today, 999)} из {DAILY_GOAL_MIN} минут
-          {today >= DAILY_GOAL_MIN ? ' — цель дня выполнена' : ''}
-        </p>
+        <div className="goal">
+          <span className="goal-text">
+            Сегодня {Math.min(today, 999)} из {DAILY_GOAL_MIN} минут
+          </span>
+          <div
+            className="goal-bar"
+            role="progressbar"
+            aria-label="Минут сегодня"
+            aria-valuemin={0}
+            aria-valuemax={DAILY_GOAL_MIN}
+            aria-valuenow={Math.min(today, DAILY_GOAL_MIN)}
+          >
+            <span style={{ width: `${goal}%` }} />
+          </div>
+        </div>
       </section>
 
-      <button type="button" className="talk-card" onClick={() => onTalk(null)}>
+      <button type="button" className="talk-btn" onClick={() => onTalk(null)}>
         <span className="talk-face" aria-hidden="true">
           <Face />
         </span>
-        <span className="talk-text">
-          <span className="talk-title">Поговорить с Анной</span>
-          <span className="talk-sub">Свободный разговор голосом</span>
-        </span>
-        <span className="talk-go" aria-hidden="true">
-          <Icon name="mic" />
-        </span>
+        Поговорить с Анной
       </button>
 
-      <h2 className="home-h2">Темы</h2>
+      <h2 className="home-h2">Темы для разговора</h2>
       <ul className="topics">
         {TOPICS.map((t) => (
           <li key={t.id}>
-            <button type="button" className={`topic tone-${t.tone}`} onClick={() => onTalk(t)}>
-              <Icon name={t.icon} size={28} />
+            <button type="button" className="topic" onClick={() => onTalk(t)}>
+              <Icon name={t.icon} size={22} />
               <span>{t.ru}</span>
             </button>
           </li>

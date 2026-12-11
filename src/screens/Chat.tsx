@@ -1,3 +1,4 @@
+import Face from '../components/Face'
 import Icon from '../components/Icon'
 import Said from '../components/Said'
 import { useEffect, useRef, useState } from 'react'
@@ -126,7 +127,13 @@ export default function Chat({
   return (
     <div className="chat">
       <header className="chat-head">
-        <h1>Разговор</h1>
+        <span className="chat-face" aria-hidden="true">
+          <Face />
+        </span>
+        <div className="chat-who">
+          <h1>Анна</h1>
+          <span>Переписка по-английски</span>
+        </div>
         {msgs.length > 0 && (
           <button type="button" className="chat-new" onClick={newChat}>
             Новый разговор
@@ -155,8 +162,9 @@ export default function Chat({
             <div key={i} className="msg bot">
               <div className="bubble">
                 <Said text={m.text} />
-                <button type="button" className="speak" aria-label="Прослушать" onClick={() => readAloud(code, m.text)}>
-                  <Icon name="speaker" size={22} />
+                <button type="button" className="listen" onClick={() => readAloud(code, m.text)}>
+                  <Icon name="speaker" size={20} />
+                  Прослушать
                 </button>
               </div>
               {m.correction && (

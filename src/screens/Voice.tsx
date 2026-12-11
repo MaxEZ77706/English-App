@@ -33,9 +33,9 @@ const LONG_LESSON = 'Урок длился 30 минут — отличная р
 const STATUS: Record<Phase, string> = {
   idle: 'Готова начать урок',
   connecting: 'Подключаюсь…',
-  listening: 'Слушаю вас, говорите',
-  thinking: 'Учитель думает…',
-  speaking: 'Учитель говорит…',
+  listening: 'Слушаю вас',
+  thinking: 'Анна думает…',
+  speaking: 'Анна говорит…',
 }
 
 
@@ -473,6 +473,7 @@ export default function Voice({
       <div className="call-top">
         {topic ? (
           <span className="call-topic">
+            <span className="call-topic-label">Тема: </span>
             {topic.ru}
             {!running && onClearTopic && (
               <button type="button" className="topic-x" aria-label="Убрать тему" onClick={onClearTopic}>
@@ -497,8 +498,9 @@ export default function Voice({
             <Face ref={faceRef} />
           </span>
         </div>
-        <div className="call-name">Анна</div>
-        <div className="call-status" role="status">
+        <div className="sr-only">Анна</div>
+        <div className="call-status" data-phase={phase} role="status">
+          <span className="call-dot" aria-hidden="true" />
           {STATUS[phase]}
         </div>
       </div>
@@ -534,7 +536,7 @@ export default function Voice({
               {it.text ? (
                 <Said text={it.text} />
               ) : (
-                <span className="typing" aria-label="Учитель думает">
+                <span className="typing" aria-label="Анна думает">
                   <span />
                   <span />
                   <span />
@@ -560,46 +562,36 @@ export default function Voice({
       <div className="call-controls">
         <button
           type="button"
-          className={`round-btn side${showTr ? ' pressed' : ''}`}
+          className={`ctl side${showTr ? ' pressed' : ''}`}
           aria-pressed={showTr}
           onClick={() => setShowTr((v) => !v)}
         >
-          <span className="round" aria-hidden="true">
-            <Icon name="translate" size={24} />
-          </span>
+          <Icon name="translate" size={26} />
           Перевод
         </button>
         {!running ? (
-          <button type="button" className="round-btn main" onClick={() => void start()}>
-            <span className="round" aria-hidden="true">
-              <Icon name="mic" size={34} />
-            </span>
+          <button type="button" className="ctl main" onClick={() => void start()}>
+            <Icon name="mic" size={30} />
             Начать урок
           </button>
         ) : phase === 'speaking' || phase === 'thinking' ? (
-          <button type="button" className="round-btn main" onClick={interrupt}>
-            <span className="round" aria-hidden="true">
-              <Icon name="hand" size={32} />
-            </span>
+          <button type="button" className="ctl main warn" onClick={interrupt}>
+            <Icon name="hand" size={30} />
             Перебить
           </button>
         ) : (
-          <div className={`round-btn main mic-live${phase === 'listening' ? ' hot' : ''}`} aria-hidden="true">
-            <span className="round">
-              <Icon name="mic" size={34} />
-            </span>
+          <div className={`ctl main live${phase === 'listening' ? ' hot' : ''}`} aria-hidden="true">
+            <Icon name="mic" size={30} />
             {phase === 'listening' ? 'Говорите' : 'Минутку'}
           </div>
         )}
         {running ? (
-          <button type="button" className="round-btn side end" onClick={() => stopAll()}>
-            <span className="round" aria-hidden="true">
-              <Icon name="hangup" size={26} />
-            </span>
+          <button type="button" className="ctl side" onClick={() => stopAll()}>
+            <Icon name="hangup" size={26} />
             Закончить
           </button>
         ) : (
-          <span className="round-btn side ghost" aria-hidden="true" />
+          <span className="ctl side ghost" aria-hidden="true" />
         )}
       </div>
     </div>

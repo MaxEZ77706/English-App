@@ -159,7 +159,7 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
     if (session.index >= total) {
       return (
         <div className="screen stack">
-          <h1>Готово!</h1>
+          <h1>Готово</h1>
           <p className="summary">
             Помню: {session.remembered}, повторить ещё: {total - session.remembered}
           </p>
@@ -171,26 +171,41 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
     }
     const card = session.queue[session.index]
     return (
-      <div className="screen stack">
-        <p className="hint">
-          {session.index + 1} из {total}
-        </p>
+      <div className="screen review">
+        <div className="review-head">
+          <button type="button" className="back" onClick={() => setSession(null)}>
+            <Icon name="close" size={20} />
+            Закончить
+          </button>
+          <span className="review-count">
+            Карточка {session.index + 1} из {total}
+          </span>
+        </div>
+        <div className="review-bar" aria-hidden="true">
+          <span style={{ width: `${Math.round(((session.index + 1) / total) * 100)}%` }} />
+        </div>
         <div className="flash">
-          <div className="flash-word">
+          <div className="flash-word" lang="en">
             {card.word}
-            <button type="button" className="speak" aria-label="Прослушать" onClick={() => say(card.word)}>
-              <Icon name="speaker" size={26} />
-            </button>
           </div>
-          {session.revealed && <div className="flash-tr">{card.translation}</div>}
+          <button type="button" className="listen" onClick={() => say(card.word)}>
+            <Icon name="speaker" size={22} />
+            Прослушать
+          </button>
+          <div className="flash-line" />
+          {session.revealed ? (
+            <div className="flash-tr">{card.translation}</div>
+          ) : (
+            <div className="flash-hint">Вспомните, как это по-русски</div>
+          )}
         </div>
         {session.revealed ? (
           <div className="answers">
-            <button type="button" className="btn" onClick={() => answer(true)}>
-              Помню
-            </button>
             <button type="button" className="btn secondary" onClick={() => answer(false)}>
               Не помню
+            </button>
+            <button type="button" className="btn" onClick={() => answer(true)}>
+              Помню
             </button>
           </div>
         ) : (
@@ -203,9 +218,6 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
             {saveError}
           </p>
         )}
-        <button type="button" className="btn secondary" onClick={() => setSession(null)}>
-          Закончить
-        </button>
       </div>
     )
   }
@@ -237,7 +249,7 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
         {shown.map((w) => (
           <li key={w.id} className="word-row">
             <div className="word-main">
-              <div className="word-en">{w.word}</div>
+              <div className="word-en" lang="en">{w.word}</div>
               <div className="word-ru">{w.translation}</div>
               <div className="word-box">
                 <span className="dots" aria-hidden="true">
@@ -248,7 +260,7 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
                 Выучено на {w.box} из 5
               </div>
             </div>
-            <button type="button" className="speak" aria-label="Прослушать" onClick={() => say(w.word)}>
+            <button type="button" className="speak-round" aria-label={`Произношение: ${w.word}`} onClick={() => say(w.word)}>
               <Icon name="speaker" size={22} />
             </button>
             <button type="button" className="del" aria-label={`Удалить ${w.word}`} onClick={() => remove(w)}>
