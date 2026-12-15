@@ -143,9 +143,22 @@ export const CHECK_SCHEMA = {
 export const LESSON_START = '[The student has just joined the voice lesson. Greet them warmly and start the lesson.]'
 
 // Начало урока на выбранную тему (тема на английском, чтобы модель не путалась).
-export function lessonStart(topic?: string): string {
+// Если ИИ подобрал новые слова, Анна учит именно их.
+export function lessonStart(topic?: string, words: { word: string; translation: string }[] = []): string {
   if (!topic) return LESSON_START
-  return `[The student has just joined the voice lesson and chose the topic "${topic}". Greet them warmly and start the lesson on this topic.]`
+  const base = `The student has just joined the voice lesson and chose the topic "${topic}". Greet them warmly and start the lesson on this topic.`
+  return words.length ? `[${base} ${teachWords(words, 'lesson')}]` : `[${base}]`
+}
+
+// Начало чата на тему: Анна здоровается и сама начинает переписку.
+export function chatStart(topic: string, words: { word: string; translation: string }[] = []): string {
+  const base = `The student opened the text chat and chose the topic "${topic}". Greet them and start a short, friendly conversation on this topic with one simple question.`
+  return words.length ? `[${base} ${teachWords(words, 'chat')}]` : `[${base}]`
+}
+
+function teachWords(words: { word: string; translation: string }[], where: 'lesson' | 'chat'): string {
+  const list = words.map((w) => `${w.word} (${w.translation})`).join(', ')
+  return `These new words are shown to the student on the screen. Teach these new words one at a time during the ${where}, in this order: ${list}. Use each word in a simple sentence and give the student a chance to use it.`
 }
 
 // Перевод реплики учителя для подписи под ней.

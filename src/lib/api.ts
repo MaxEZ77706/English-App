@@ -1,4 +1,4 @@
-import { parseReply, type ParsedReply } from './prompt'
+import { parseReply, type ParsedReply, type TopicWord } from './prompt'
 import type { ChatMsg, Profile } from './types'
 
 export type ChatError = 'bad_code' | 'limit' | 'network' | 'too_long' | 'server'
@@ -34,4 +34,35 @@ export async function sendChat(code: string, profile: Profile, history: ChatMsg[
   }
   if (typeof data.raw !== 'string') throw new Error('server')
   return parseReply(data.raw)
+}
+
+const MAX_KNOWN = 300
+
+// Новые слова к теме. Никогда не бросает: если не вышло, урок идёт без набора слов.
+export async function fetchTopicWords(
+  code: string,
+  profile: Profile,
+  topic: string,
+  known: string[],
+): Promise<TopicWord[]> {
+  try {
+    const res = await fetch('/api/words', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-access-code': code },
+      body: JSON.stringify({
+        profile,
+        topic: topic.slice(0, 60),
+        known: known.filter((k) => k.length <= 60).slice(-MAX_KNOWN),
+      }),
+    })
+    if (!res.ok) return []
+    const data = (await res.json()) as { words?: unknown }
+    if (!Array.isArray(data.words)) return []
+    return data.words.filter(
+      (w): w is TopicWord =>
+        !!w && typeof w.word === 'string' && typeof w.translation === 'string' && !!w.word.trim() && !!w.translation.trim(),
+    )
+  } catch {
+    return []
+  }
 }

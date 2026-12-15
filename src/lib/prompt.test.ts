@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSystemPrompt, buildWordsPrompt, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
+import { buildSystemPrompt, buildWordsPrompt, chatStart, lessonStart, LESSON_START, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
 
 describe('buildSystemPrompt', () => {
   it('A1 asks for Russian explanations and includes age', () => {
@@ -152,5 +152,29 @@ describe('topic words prompt', () => {
   it('parseWords returns [] for broken JSON', () => {
     expect(parseWords('not json', [])).toEqual([])
     expect(parseWords('{"words": 5}', [])).toEqual([])
+  })
+})
+
+describe('lesson and chat openers with words', () => {
+  const words = [
+    { word: 'bread', translation: 'хлеб' },
+    { word: 'milk', translation: 'молоко' },
+  ]
+  it('lessonStart lists the words', () => {
+    const s = lessonStart('Shopping', words)
+    expect(s).toContain('"Shopping"')
+    expect(s).toContain('bread (хлеб), milk (молоко)')
+    expect(s).toContain('one at a time')
+  })
+  it('lessonStart without words is unchanged', () => {
+    expect(lessonStart()).toBe(LESSON_START)
+    expect(lessonStart('Shopping', [])).toBe(lessonStart('Shopping'))
+    expect(lessonStart('Shopping')).not.toContain('new words')
+  })
+  it('chatStart names the topic and the words', () => {
+    const s = chatStart('Shopping', words)
+    expect(s).toContain('"Shopping"')
+    expect(s).toContain('bread (хлеб), milk (молоко)')
+    expect(s).toContain('chat')
   })
 })

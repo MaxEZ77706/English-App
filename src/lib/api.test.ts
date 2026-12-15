@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
-import { sendChat } from './api'
+import { fetchTopicWords, sendChat } from './api'
 import type { ChatMsg } from './types'
 
 const profile = { age: 60, level: 'A2' as const }
@@ -65,4 +65,28 @@ test('fetch failure -> network', async () => {
 test('ok but unreadable body -> server', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) }))
   await expect(sendChat('c', profile, hist)).rejects.toThrow('server')
+})
+
+test('fetchTopicWords returns words and sends topic, profile and the last 300 known words', async () => {
+  const f = mockFetch(200, { words: [{ word: 'bread', translation: 'хлеб' }, { word: 5 }] })
+  const known = Array.from({ length: 310 }, (_, i) => `w${i}`)
+  const r = await fetchTopicWords('abc', profile, 'Shopping', known)
+  expect(r).toEqual([{ word: 'bread', translation: 'хлеб' }])
+  const [url, init] = f.mock.calls[0]
+  expect(url).toBe('/api/words')
+  expect(init.headers['x-access-code']).toBe('abc')
+  const body = JSON.parse(init.body)
+  expect(body.topic).toBe('Shopping')
+  expect(body.profile).toEqual(profile)
+  expect(body.known).toHaveLength(300)
+  expect(body.known[0]).toBe('w10')
+})
+
+test('fetchTopicWords returns [] on 500, network error and bad JSON', async () => {
+  mockFetch(500)
+  expect(await fetchTopicWords('abc', profile, 'Shopping', [])).toEqual([])
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+  expect(await fetchTopicWords('abc', profile, 'Shopping', [])).toEqual([])
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => { throw new Error('x') } }))
+  expect(await fetchTopicWords('abc', profile, 'Shopping', [])).toEqual([])
 })
