@@ -44,12 +44,39 @@ export function addWordChecked(
   word: string,
   translation: string,
   due: number = Date.now(),
+  topic?: string,
 ): { words: Word[]; ok: boolean } {
   const ws = loadWords()
   const key = word.trim().toLowerCase()
   if (ws.some((w) => w.word.toLowerCase() === key)) return { words: ws, ok: true }
-  const next = [...ws, { id: crypto.randomUUID(), word: word.trim(), translation, box: 1, due }]
+  const w: Word = { id: crypto.randomUUID(), word: word.trim(), translation, box: 1, due }
+  if (topic) w.topic = topic
+  const next = [...ws, w]
   return { words: next, ok: saveWords(next) }
+}
+
+// Раздел словаря для слов без темы.
+export const GENERAL_TOPIC = 'Общие'
+export const topicOf = (w: Word): string => w.topic || GENERAL_TOPIC
+
+// Слова, подобранные ИИ к теме: сохраняет только новые, сразу готовые к повторению.
+export function addTopicWords(
+  words: { word: string; translation: string }[],
+  topic: string,
+): { added: Word[]; ok: boolean } {
+  const ws = loadWords()
+  const have = new Set(ws.map((w) => w.word.trim().toLowerCase()))
+  const now = Date.now()
+  const added: Word[] = []
+  for (const { word, translation } of words) {
+    const key = word.trim().toLowerCase()
+    if (!key || have.has(key)) continue
+    have.add(key)
+    added.push({ id: crypto.randomUUID(), word: word.trim(), translation: translation.trim(), box: 1, due: now, topic })
+  }
+  if (added.length === 0) return { added, ok: true }
+  const ok = saveWords([...ws, ...added])
+  return { added: ok ? added : [], ok }
 }
 
 export function addWord(word: string, translation: string, due?: number): Word[] {

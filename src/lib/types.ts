@@ -11,6 +11,7 @@ export interface Word {
   translation: string
   box: number
   due: number // ms timestamp
+  topic?: string // русское название темы; без темы — «Общие»
 }
 
 export interface ChatMsg {

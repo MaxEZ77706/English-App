@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addTopic, loadTopics, removeTopic, addWord, addWordChecked, saveChat, saveWords, MAX_CHAT_MESSAGES, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode, isSeeded, markSeeded } from './storage'
+import { addTopic, addTopicWords, topicOf, GENERAL_TOPIC, loadTopics, removeTopic, addWord, addWordChecked, saveChat, saveWords, MAX_CHAT_MESSAGES, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode, isSeeded, markSeeded } from './storage'
 
 beforeEach(() => localStorage.clear())
 
@@ -87,5 +87,39 @@ describe('custom topics', () => {
     expect(loadTopics()).toEqual([])
     localStorage.setItem('topics', JSON.stringify([null, { id: 'x', ru: '' }, { id: 'y', ru: 'Кино', en: 'Кино', icon: 'chat', tone: 'gray' }]))
     expect(loadTopics().map((t) => t.ru)).toEqual(['Кино'])
+  })
+})
+
+describe('topic words', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('addTopicWords saves new words under the topic and skips known ones', () => {
+    addWord('tea', 'чай')
+    const r = addTopicWords(
+      [
+        { word: 'Tea', translation: 'чай' },
+        { word: 'bread', translation: 'хлеб' },
+        { word: 'milk', translation: 'молоко' },
+        { word: 'bread', translation: 'хлеб' },
+      ],
+      'Магазин',
+    )
+    expect(r.ok).toBe(true)
+    expect(r.added.map((w) => w.word)).toEqual(['bread', 'milk'])
+    expect(r.added.every((w) => w.topic === 'Магазин')).toBe(true)
+    expect(loadWords()).toHaveLength(3)
+    expect(loadWords().find((w) => w.word === 'tea')?.topic).toBeUndefined()
+  })
+
+  it('topicOf falls back to Общие', () => {
+    const [w] = addWord('sun', 'солнце')
+    expect(topicOf(w)).toBe(GENERAL_TOPIC)
+    expect(GENERAL_TOPIC).toBe('Общие')
+    expect(topicOf({ ...w, topic: 'Погода' })).toBe('Погода')
+  })
+
+  it('addWordChecked keeps the given topic', () => {
+    const r = addWordChecked('cloud', 'облако', undefined, 'Погода')
+    expect(r.words.find((w) => w.word === 'cloud')?.topic).toBe('Погода')
   })
 })
