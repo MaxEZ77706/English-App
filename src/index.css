@@ -189,6 +189,13 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .call-topic.free { font-size: 19px; font-weight: 600; color: var(--muted); }
 .topic-x { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--faint); background: none; border: 0; cursor: pointer; }
 .call-new { min-height: 44px; padding: 8px 16px; font: inherit; font-size: 1rem; color: var(--text); background: var(--surface); border: 2px solid var(--line); border-radius: 22px; font-weight: 600; color: var(--accent); cursor: pointer; }
+/* Новые слова урока: спокойные карточки, английское слово синим. */
+.topic-words { padding: 8px 20px 0; }
+.topic-words-label { display: block; font-size: 16px; color: var(--muted); margin-bottom: 6px; }
+.topic-words ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.topic-words li { padding: 6px 12px; font-size: 17px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.topic-words li [lang="en"] { font-weight: 600; color: var(--en); }
+.tw-ru { color: var(--muted); }
 .call-stage { display: flex; flex-direction: column; align-items: center; padding: 8px 20px; }
 .orb { --size: 180px; position: relative; width: var(--size); height: var(--size); transition: width 0.4s ease, height 0.4s ease; }
 .call.on .orb { --size: 120px; }

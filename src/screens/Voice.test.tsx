@@ -266,3 +266,49 @@ test('lesson on a chosen topic: translation under English lines, colored correct
   click(el, 'Перевод')
   expect(el.querySelector('.tr')).toBeNull()
 })
+
+const shopTopic = { id: 'shop', ru: 'Магазин', en: 'Shopping', icon: 'cart' as const, tone: 'blue' }
+function mountTopic(deps: VoiceDeps) {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Voice profile={profile} code="c" onBadCode={vi.fn()} deps={deps} topic={shopTopic} />))
+  return el
+}
+
+test('topic lesson shows the words, saves them under the topic and sends them in the hidden first message', async () => {
+  localStorage.clear()
+  localStorage.setItem('words', JSON.stringify([{ id: '1', word: 'tea', translation: 'чай', box: 1, due: 0 }]))
+  stubServer()
+  const topicWords = vi.fn(async () => [
+    { word: 'bread', translation: 'хлеб' },
+    { word: 'receipt', translation: 'чек' },
+  ])
+  const f = fakes({ topicWords })
+  const el = mountTopic(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+
+  expect(topicWords).toHaveBeenCalledWith('c', profile, 'Shopping', ['tea'])
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('chose the topic "Shopping"')
+  expect(opener).toContain('bread (хлеб), receipt (чек)')
+  const strip = el.querySelector('.topic-words')!
+  expect(strip.textContent).toContain('Новые слова')
+  expect(strip.textContent).toContain('bread')
+  expect(strip.textContent).toContain('чек')
+  const saved = JSON.parse(localStorage.getItem('words')!) as { word: string; topic?: string }[]
+  expect(saved.filter((w) => w.topic === 'Магазин').map((w) => w.word)).toEqual(['bread', 'receipt'])
+})
+
+test('words request failing still starts the lesson', async () => {
+  localStorage.clear()
+  stubServer()
+  const f = fakes({ topicWords: vi.fn(async () => { throw new Error('down') }) })
+  const el = mountTopic(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  expect(talkBodies()).toHaveLength(1)
+  expect(talkBodies()[0].messages[0].content).not.toContain('new words')
+  expect(el.querySelector('.topic-words')).toBeNull()
+  expect(el.querySelector('[role="alert"]')).toBeNull()
+})

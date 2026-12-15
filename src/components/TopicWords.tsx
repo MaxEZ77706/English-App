@@ -1,0 +1,18 @@
+import type { TopicWord } from '../lib/prompt'
+
+// Полоска новых слов урока: английское слово и перевод. Слова уже сохранены в словарь.
+export default function TopicWords({ words }: { words: TopicWord[] }) {
+  if (words.length === 0) return null
+  return (
+    <section className="topic-words" aria-label="Новые слова">
+      <span className="topic-words-label">Новые слова:</span>
+      <ul>
+        {words.map((w) => (
+          <li key={w.word}>
+            <span lang="en">{w.word}</span> <span className="tw-ru">{w.translation}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

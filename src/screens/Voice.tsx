@@ -3,10 +3,13 @@ import Icon from '../components/Icon'
 import type { Topic } from '../data/topics'
 import { addPractice } from '../lib/activity'
 import { wordDiff } from '../lib/diff'
-import { LESSON_MINUTES, SILENCE_SECONDS, lessonStart, type Correction } from '../lib/prompt'
+import { fetchTopicWords } from '../lib/api'
+import { LESSON_MINUTES, SILENCE_SECONDS, lessonStart, type Correction, type TopicWord } from '../lib/prompt'
+import { addTopicWords, loadWords } from '../lib/storage'
 import { markEnglish } from '../lib/teacher/lang'
 import Face from '../components/Face'
 import Said from '../components/Said'
+import TopicWords from '../components/TopicWords'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
 import { openScribe, type Scribe, type ScribeHandlers } from '../lib/teacher/scribe'
@@ -26,6 +29,7 @@ type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 const SILENCE_MS = SILENCE_SECONDS * 1000
 const SESSION_MS = LESSON_MINUTES * 60_000
 const AFTER_SPEECH_MS = 300
+const WORDS_WAIT_MS = 8000 // дольше слова не ждём: урок начнётся без них
 const STUCK_MS = 45_000 // учитель «думает» или «говорит» дольше — что-то зависло
 const FATAL = new Set(['bad_code', 'limit', 'voice_off'])
 const LONG_LESSON = 'Урок длился 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.'
@@ -59,6 +63,7 @@ export type VoiceDeps = {
   getSttToken(code: string): Promise<string>
   supported(): boolean
   translate?(code: string, text: string): Promise<string>
+  topicWords?(code: string, profile: Profile, topic: string, known: string[]): Promise<TopicWord[]>
 }
 
 const realDeps: VoiceDeps = {
@@ -69,6 +74,15 @@ const realDeps: VoiceDeps = {
   getSttToken,
   supported: micSupported,
   translate: (code, text) => translateLine(code, text),
+  topicWords: fetchTopicWords,
+}
+
+// Слова к теме, но не дольше WORDS_WAIT_MS и без ошибок: при любом сбое — пустой список.
+function wordsFor(deps: VoiceDeps, code: string, profile: Profile, topic: string): Promise<TopicWord[]> {
+  if (!deps.topicWords) return Promise.resolve([])
+  const known = loadWords().map((w) => w.word)
+  const got = deps.topicWords(code, profile, topic, known).catch(() => [] as TopicWord[])
+  return Promise.race([got, new Promise<TopicWord[]>((r) => setTimeout(() => r([]), WORDS_WAIT_MS))])
 }
 
 const hasEnglish = (text: string) => markEnglish(text).some((p) => p.en)
@@ -115,6 +129,9 @@ export default function Voice({
   const trAsked = useRef(new Set<number>())
   const streamingRef = useRef<number | null>(null)
   const topicRef = useRef(topic)
+  // Слова этого урока; показываем, только пока выбрана та же тема.
+  const [lessonWords, setLessonWords] = useState<{ topicId: string; words: TopicWord[] } | null>(null)
+  const wordsRef = useRef<TopicWord[]>([])
   const showTrRef = useRef(showTr)
   useEffect(() => {
     topicRef.current = topic
@@ -279,7 +296,7 @@ export default function Voice({
     const turn = turnRef.current
     const userItem: Item =
       text === null
-        ? { id: nextId.current++, role: 'user', text: lessonStart(topicRef.current?.en), hidden: true }
+        ? { id: nextId.current++, role: 'user', text: lessonStart(topicRef.current?.en, wordsRef.current), hidden: true }
         : { id: nextId.current++, role: 'user', text }
     const history: Turn[] = [...itemsRef.current, userItem]
       .filter((it) => it.text.trim())
@@ -348,6 +365,11 @@ export default function Voice({
     ctxRef.current = ctx
     void ctx.resume?.().catch(() => {})
     go('connecting')
+    // Новый урок на тему: ИИ подбирает слова, пока включаются микрофон и распознавание.
+    const t = topicRef.current
+    const fresh = !!t && itemsRef.current.length === 0
+    if (fresh) wordsRef.current = []
+    const wordsP = fresh && t ? wordsFor(deps, code, profile, t.en) : null
 
     const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } })
       .wakeLock
@@ -432,6 +454,16 @@ export default function Voice({
       }
     }, 5000)
 
+    if (wordsP && t) {
+      const got = await wordsP
+      if (stale()) return
+      if (got.length > 0) {
+        addTopicWords(got, t.ru)
+        wordsRef.current = got
+        setLessonWords({ topicId: t.id, words: got })
+      }
+    }
+
     // Урок начинает учитель.
     void answer(null)
   }
@@ -447,6 +479,8 @@ export default function Voice({
     if (items.length > 0 && !window.confirm('Начать новый урок? Этот разговор исчезнет с экрана.')) return
     setAll([])
     setNotice(null)
+    setLessonWords(null)
+    wordsRef.current = []
     setTr({})
     trAsked.current.clear()
   }
@@ -490,6 +524,7 @@ export default function Voice({
           </button>
         )}
       </div>
+      {topic && lessonWords?.topicId === topic.id && <TopicWords words={lessonWords.words} />}
       <div className="call-stage">
         <div className="orb" data-phase={phase} aria-hidden="true">
           <span className="orb-ring r2" />
