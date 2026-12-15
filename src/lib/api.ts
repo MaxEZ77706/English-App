@@ -37,6 +37,7 @@ export async function sendChat(code: string, profile: Profile, history: ChatMsg[
 }
 
 const MAX_KNOWN = 300
+const WORDS_WAIT_MS = 8000 // дольше слова не ждём: урок или чат начнётся без них
 
 // Новые слова к теме. Никогда не бросает: если не вышло, урок идёт без набора слов.
 export async function fetchTopicWords(
@@ -45,8 +46,11 @@ export async function fetchTopicWords(
   topic: string,
   known: string[],
 ): Promise<TopicWord[]> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), WORDS_WAIT_MS)
   try {
     const res = await fetch('/api/words', {
+      signal: ctrl.signal,
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-access-code': code },
       body: JSON.stringify({
@@ -64,5 +68,7 @@ export async function fetchTopicWords(
     )
   } catch {
     return []
+  } finally {
+    clearTimeout(timer)
   }
 }

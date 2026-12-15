@@ -312,3 +312,46 @@ test('words request failing still starts the lesson', async () => {
   expect(el.querySelector('.topic-words')).toBeNull()
   expect(el.querySelector('[role="alert"]')).toBeNull()
 })
+
+test('changing the topic with the old conversation kept fetches new words and never re-teaches old ones', async () => {
+  localStorage.clear()
+  stubServer()
+  const topicWords = vi
+    .fn()
+    .mockResolvedValueOnce([{ word: 'bread', translation: 'хлеб' }])
+    .mockResolvedValueOnce([{ word: 'rain', translation: 'дождь' }])
+  const f = fakes({ topicWords })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<Voice profile={profile} code="c" onBadCode={vi.fn()} deps={f.deps} topic={shopTopic} />))
+  click(el, 'Начать урок')
+  await flush()
+  f.finishSpeech()
+  click(el, 'Закончить')
+  await flush()
+  const weather = { id: 'weather', ru: 'Погода', en: 'Weather and seasons', icon: 'sun' as const, tone: 'amber' }
+  act(() => root.render(<Voice profile={profile} code="c" onBadCode={vi.fn()} deps={f.deps} topic={weather} />))
+  click(el, 'Начать урок')
+  await flush()
+  expect(topicWords).toHaveBeenCalledTimes(2)
+  const bodies = talkBodies()
+  const opener = bodies[bodies.length - 1].messages.find((m: { content: string }) => m.content.includes('Weather and seasons')).content
+  expect(opener).toContain('rain (дождь)')
+  expect(opener).not.toContain('bread')
+  expect(el.querySelector('.topic-words')!.textContent).toContain('rain')
+})
+
+test('words already in the dictionary are not shown or taught as new', async () => {
+  localStorage.clear()
+  localStorage.setItem('words', JSON.stringify([{ id: '1', word: 'bread', translation: 'хлеб', box: 1, due: 0 }]))
+  stubServer()
+  const f = fakes({ topicWords: vi.fn(async () => [{ word: 'Bread', translation: 'хлеб' }, { word: 'milk', translation: 'молоко' }]) })
+  const el = mountTopic(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('milk (молоко)')
+  expect(opener).not.toContain('Bread')
+  expect(el.querySelector('.topic-words')!.textContent).not.toContain('Bread')
+})

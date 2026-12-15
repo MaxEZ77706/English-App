@@ -29,7 +29,6 @@ type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 const SILENCE_MS = SILENCE_SECONDS * 1000
 const SESSION_MS = LESSON_MINUTES * 60_000
 const AFTER_SPEECH_MS = 300
-const WORDS_WAIT_MS = 8000 // дольше слова не ждём: урок начнётся без них
 const STUCK_MS = 45_000 // учитель «думает» или «говорит» дольше — что-то зависло
 const FATAL = new Set(['bad_code', 'limit', 'voice_off'])
 const LONG_LESSON = 'Урок длился 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.'
@@ -77,12 +76,11 @@ const realDeps: VoiceDeps = {
   topicWords: fetchTopicWords,
 }
 
-// Слова к теме, но не дольше WORDS_WAIT_MS и без ошибок: при любом сбое — пустой список.
+// Слова к теме без ошибок: при любом сбое — пустой список (тайм-аут внутри fetchTopicWords).
 function wordsFor(deps: VoiceDeps, code: string, profile: Profile, topic: string): Promise<TopicWord[]> {
   if (!deps.topicWords) return Promise.resolve([])
   const known = loadWords().map((w) => w.word)
-  const got = deps.topicWords(code, profile, topic, known).catch(() => [] as TopicWord[])
-  return Promise.race([got, new Promise<TopicWord[]>((r) => setTimeout(() => r([]), WORDS_WAIT_MS))])
+  return deps.topicWords(code, profile, topic, known).catch(() => [] as TopicWord[])
 }
 
 const hasEnglish = (text: string) => markEnglish(text).some((p) => p.en)
@@ -131,7 +129,8 @@ export default function Voice({
   const topicRef = useRef(topic)
   // Слова этого урока; показываем, только пока выбрана та же тема.
   const [lessonWords, setLessonWords] = useState<{ topicId: string; words: TopicWord[] } | null>(null)
-  const wordsRef = useRef<TopicWord[]>([])
+  const wordsRef = useRef<{ topicId: string; words: TopicWord[] } | null>(null)
+  const teachRef = useRef<TopicWord[]>([]) // слова, которые просим Анну учить в этом старте
   const showTrRef = useRef(showTr)
   useEffect(() => {
     topicRef.current = topic
@@ -296,7 +295,7 @@ export default function Voice({
     const turn = turnRef.current
     const userItem: Item =
       text === null
-        ? { id: nextId.current++, role: 'user', text: lessonStart(topicRef.current?.en, wordsRef.current), hidden: true }
+        ? { id: nextId.current++, role: 'user', text: lessonStart(topicRef.current?.en, teachRef.current), hidden: true }
         : { id: nextId.current++, role: 'user', text }
     const history: Turn[] = [...itemsRef.current, userItem]
       .filter((it) => it.text.trim())
@@ -366,9 +365,10 @@ export default function Voice({
     void ctx.resume?.().catch(() => {})
     go('connecting')
     // Новый урок на тему: ИИ подбирает слова, пока включаются микрофон и распознавание.
+    // Слова берём заново для нового урока или новой темы; при продолжении той же темы их не повторяем.
     const t = topicRef.current
-    const fresh = !!t && itemsRef.current.length === 0
-    if (fresh) wordsRef.current = []
+    const fresh = !!t && (itemsRef.current.length === 0 || wordsRef.current?.topicId !== t.id)
+    teachRef.current = []
     const wordsP = fresh && t ? wordsFor(deps, code, profile, t.en) : null
 
     const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } })
@@ -457,11 +457,11 @@ export default function Voice({
     if (wordsP && t) {
       const got = await wordsP
       if (stale()) return
-      if (got.length > 0) {
-        addTopicWords(got, t.ru)
-        wordsRef.current = got
-        setLessonWords({ topicId: t.id, words: got })
-      }
+      // Показываем и учим только то, чего в словаре действительно не было.
+      const added = addTopicWords(got, t.ru).added.map((w) => ({ word: w.word, translation: w.translation }))
+      wordsRef.current = { topicId: t.id, words: added }
+      teachRef.current = added
+      setLessonWords(added.length > 0 ? { topicId: t.id, words: added } : null)
     }
 
     // Урок начинает учитель.
@@ -480,7 +480,8 @@ export default function Voice({
     setAll([])
     setNotice(null)
     setLessonWords(null)
-    wordsRef.current = []
+    wordsRef.current = null
+    teachRef.current = []
     setTr({})
     trAsked.current.clear()
   }

@@ -90,3 +90,19 @@ test('fetchTopicWords returns [] on 500, network error and bad JSON', async () =
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => { throw new Error('x') } }))
   expect(await fetchTopicWords('abc', profile, 'Shopping', [])).toEqual([])
 })
+
+test('fetchTopicWords gives up after 8 seconds and returns []', async () => {
+  vi.useFakeTimers()
+  let aborted = false
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((_u: string, init: RequestInit) => new Promise((_res, rej) => {
+      init.signal!.addEventListener('abort', () => { aborted = true; rej(new DOMException('aborted', 'AbortError')) })
+    })),
+  )
+  const p = fetchTopicWords('abc', profile, 'Shopping', [])
+  await vi.advanceTimersByTimeAsync(8000)
+  expect(await p).toEqual([])
+  expect(aborted).toBe(true)
+  vi.useRealTimers()
+})

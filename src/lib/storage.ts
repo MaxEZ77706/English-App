@@ -75,8 +75,7 @@ export function addTopicWords(
     added.push({ id: crypto.randomUUID(), word: word.trim(), translation: translation.trim(), box: 1, due: now, topic })
   }
   if (added.length === 0) return { added, ok: true }
-  const ok = saveWords([...ws, ...added])
-  return { added: ok ? added : [], ok }
+  return { added, ok: saveWords([...ws, ...added]) }
 }
 
 export function addWord(word: string, translation: string, due?: number): Word[] {

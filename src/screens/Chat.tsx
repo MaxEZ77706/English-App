@@ -101,13 +101,13 @@ export default function Chat({
     const g = ++genRef.current
     setBusy(true)
     setError(null)
-    const words = await fetchTopicWords(code, profile, t.en, loadWords().map((w) => w.word))
+    const got = await fetchTopicWords(code, profile, t.en, loadWords().map((w) => w.word))
     if (g !== genRef.current) return
-    if (words.length > 0) {
-      const r = addTopicWords(words, t.ru)
-      if (!r.ok) setSaveError(STORAGE_FULL)
-      setKnown(new Set(loadWords().map((w) => keyOf(w.word))))
-    }
+    // Показываем и учим только то, чего в словаре действительно не было.
+    const r = addTopicWords(got, t.ru)
+    const words = r.added.map((w) => ({ word: w.word, translation: w.translation }))
+    if (!r.ok) setSaveError(STORAGE_FULL)
+    setKnown(new Set(loadWords().map((w) => keyOf(w.word))))
     const opener: ChatMsg = { role: 'user', text: chatStart(t.en, words), hidden: true, topic: t.ru, words }
     update([opener])
     void request([opener])
