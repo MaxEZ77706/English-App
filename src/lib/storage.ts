@@ -95,8 +95,12 @@ export function loadChat(): ChatMsg[] {
   const c = read<ChatMsg[]>(K.chat, [])
   return Array.isArray(c) ? c : []
 }
-// Храним только последние MAX_CHAT_MESSAGES сообщений.
-export const saveChat = (ms: ChatMsg[]): boolean => write(K.chat, ms.slice(-MAX_CHAT_MESSAGES))
+// Храним только последние MAX_CHAT_MESSAGES сообщений; служебное начало чата на тему не теряем.
+export function saveChat(ms: ChatMsg[]): boolean {
+  if (ms.length <= MAX_CHAT_MESSAGES) return write(K.chat, ms)
+  const head = ms[0]?.hidden ? [ms[0]] : []
+  return write(K.chat, [...head, ...ms.slice(-(MAX_CHAT_MESSAGES - head.length))])
+}
 
 export function loadCode(): string | null {
   const c = read<string | null>(K.code, null)

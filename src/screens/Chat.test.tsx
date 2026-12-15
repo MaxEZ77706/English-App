@@ -124,3 +124,69 @@ test('storage failure when saving a word or chat is shown, not thrown', async ()
   expect(el.textContent).not.toContain('cook в словаре')
   spy.mockRestore()
 })
+
+function stubTopicServer(words: { word: string; translation: string }[]) {
+  const raw = JSON.stringify({
+    reply: 'Hello! What do you buy in a shop?',
+    correction: null,
+    newWords: [{ word: 'cashier', translation: 'кассир' }],
+  })
+  const f = vi.fn(async (url: string) => ({
+    ok: true,
+    status: 200,
+    json: async () => (url === '/api/words' ? { words } : { raw }),
+  }))
+  vi.stubGlobal('fetch', f)
+  return f
+}
+const topicBtn = (el: HTMLElement, name: string) =>
+  [...el.querySelectorAll('.chat-topics button')].find((b) => b.textContent?.includes(name)) as HTMLElement
+
+test('picking a topic saves the words, hides the opening message and shows the strip', async () => {
+  localStorage.setItem('topics', JSON.stringify([{ id: 'my-1', ru: 'Дача и огород', en: 'Дача и огород', icon: 'chat', tone: 'gray' }]))
+  const f = stubTopicServer([{ word: 'bread', translation: 'хлеб' }])
+  const { el } = mount()
+  expect(topicBtn(el, 'Дача и огород')).toBeTruthy()
+  act(() => topicBtn(el, 'Магазин').click())
+  await flush()
+  await flush()
+  const wordsCall = f.mock.calls.find((c) => c[0] === '/api/words')!
+  expect(JSON.parse((wordsCall as unknown as [string, RequestInit])[1].body as string).topic).toBe('Shopping')
+  const chatCall = f.mock.calls.find((c) => c[0] === '/api/chat')!
+  const sent = JSON.parse((chatCall as unknown as [string, RequestInit])[1].body as string)
+  expect(sent.messages[0].content).toContain('chose the topic "Shopping"')
+  expect(sent.messages[0].content).toContain('bread (хлеб)')
+  expect(el.textContent).not.toContain('chose the topic')
+  expect(el.textContent).toContain('Тема: Магазин')
+  expect(el.querySelector('.topic-words')!.textContent).toContain('bread')
+  expect(el.textContent).toContain('What do you buy in a shop?')
+  const saved = JSON.parse(localStorage.getItem('words')!)
+  expect(saved).toEqual([expect.objectContaining({ word: 'bread', topic: 'Магазин' })])
+  expect(el.querySelector('.chat-topics')).toBeNull()
+})
+
+test('a reloaded chat keeps the topic strip', () => {
+  localStorage.setItem(
+    'chat',
+    JSON.stringify([
+      { role: 'user', text: '[opener]', hidden: true, topic: 'Магазин', words: [{ word: 'bread', translation: 'хлеб' }] },
+      { role: 'assistant', text: 'Hello!' },
+    ]),
+  )
+  const { el } = mount()
+  expect(el.textContent).not.toContain('[opener]')
+  expect(el.textContent).toContain('Тема: Магазин')
+  expect(el.querySelector('.topic-words')!.textContent).toContain('хлеб')
+})
+
+test('a word saved from a reply in a topic chat gets the topic', async () => {
+  stubTopicServer([])
+  const { el } = mount()
+  act(() => topicBtn(el, 'Магазин').click())
+  await flush()
+  await flush()
+  expect(el.querySelector('.topic-words')).toBeNull()
+  const chip = [...el.querySelectorAll('.chip')].find((c) => c.textContent?.includes('+ cashier')) as HTMLElement
+  act(() => chip.click())
+  expect(JSON.parse(localStorage.getItem('words')!)).toEqual([expect.objectContaining({ word: 'cashier', topic: 'Магазин' })])
+})

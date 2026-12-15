@@ -1,11 +1,14 @@
 import Face from '../components/Face'
 import Icon from '../components/Icon'
 import Said from '../components/Said'
+import TopicWords from '../components/TopicWords'
+import { TOPICS, type Topic } from '../data/topics'
 import { useEffect, useRef, useState } from 'react'
-import { sendChat, type ChatError } from '../lib/api'
+import { fetchTopicWords, sendChat, type ChatError } from '../lib/api'
+import { chatStart } from '../lib/prompt'
 import { readAloud } from '../lib/readAloud'
 import { canListen, listen } from '../lib/speech'
-import { addWordChecked, loadChat, loadWords, saveChat, STORAGE_FULL } from '../lib/storage'
+import { addTopicWords, addWordChecked, loadChat, loadTopics, loadWords, saveChat, STORAGE_FULL } from '../lib/storage'
 import type { ChatMsg, Profile } from '../lib/types'
 
 const ERRORS: Record<Exclude<ChatError, 'bad_code'>, string> = {
@@ -46,6 +49,7 @@ export default function Chat({
   const genRef = useRef(0)
   const endRef = useRef<HTMLDivElement>(null)
   const mic = canListen()
+  const chatTopic = msgs[0]?.hidden ? msgs[0] : undefined
 
   useEffect(() => {
     if (active) setKnown(new Set(loadWords().map((w) => keyOf(w.word))))
@@ -91,6 +95,24 @@ export default function Chat({
     if (!busy) void request(msgs)
   }
 
+  // Чат на тему: ИИ подбирает новые слова, они уходят в словарь, Анна начинает разговор с ними.
+  async function pickTopic(t: Topic) {
+    if (busy) return
+    const g = ++genRef.current
+    setBusy(true)
+    setError(null)
+    const words = await fetchTopicWords(code, profile, t.en, loadWords().map((w) => w.word))
+    if (g !== genRef.current) return
+    if (words.length > 0) {
+      const r = addTopicWords(words, t.ru)
+      if (!r.ok) setSaveError(STORAGE_FULL)
+      setKnown(new Set(loadWords().map((w) => keyOf(w.word))))
+    }
+    const opener: ChatMsg = { role: 'user', text: chatStart(t.en, words), hidden: true, topic: t.ru, words }
+    update([opener])
+    void request([opener])
+  }
+
   function newChat() {
     if (!confirm('Начать новый разговор? Текущая переписка будет удалена.')) return
     genRef.current++
@@ -100,7 +122,7 @@ export default function Chat({
   }
 
   function learn(word: string, translation: string) {
-    if (!addWordChecked(word, translation).ok) {
+    if (!addWordChecked(word, translation, undefined, chatTopic?.topic).ok) {
       setSaveError(STORAGE_FULL)
       return
     }
@@ -142,7 +164,25 @@ export default function Chat({
       </header>
 
       <div className="chat-list" aria-live="polite">
-        {msgs.length === 0 && (
+        {chatTopic?.topic && (
+          <div className="chat-topic">
+            <p className="chat-topic-name">Тема: {chatTopic.topic}</p>
+            <TopicWords words={chatTopic.words ?? []} />
+          </div>
+        )}
+        {msgs.length === 0 && !busy && (
+          <div className="chat-topics">
+            <p>Выберите тему, и Анна подберёт к ней новые слова:</p>
+            <div className="chat-topic-list">
+              {[...TOPICS, ...loadTopics()].map((t) => (
+                <button key={t.id} type="button" className="starter" onClick={() => void pickTopic(t)}>
+                  {t.ru}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {msgs.length === 0 && !busy && (
           <div className="chat-empty">
             <p>Здравствуйте! Напишите что-нибудь по-английски — я отвечу и мягко подскажу, если где-то можно сказать лучше. Или выберите фразу:</p>
             {STARTERS[profile.level].map((s) => (
@@ -154,7 +194,7 @@ export default function Chat({
         )}
 
         {msgs.map((m, i) =>
-          m.role === 'user' ? (
+          m.hidden ? null : m.role === 'user' ? (
             <div key={i} className="msg user">
               <div className="bubble">{m.text}</div>
             </div>

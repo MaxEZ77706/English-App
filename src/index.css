@@ -145,6 +145,12 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .chat-list { flex: 1; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
 .chat-empty p { color: var(--muted); }
 .starter { display: block; width: 100%; min-height: 60px; margin-top: 10px; padding: 12px 18px; font: inherit; font-weight: 600; text-align: left; color: var(--accent); background: var(--surface); border: 2px solid var(--line); border-radius: 20px; cursor: pointer; }
+.chat-topics p { color: var(--muted); }
+.chat-topic-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.chat-topic-list .starter { margin-top: 0; min-height: 52px; padding: 8px 12px; overflow-wrap: anywhere; }
+.chat-topic { padding-bottom: 4px; }
+.chat-topic-name { margin: 0; font-size: 20px; font-weight: 700; }
+.chat-topic .topic-words { padding: 8px 0 0; }
 .msg { display: flex; flex-direction: column; max-width: 88%; }
 .msg.user { align-self: flex-end; align-items: flex-end; }
 .msg.bot { align-self: flex-start; align-items: flex-start; }

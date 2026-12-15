@@ -19,4 +19,7 @@ export interface ChatMsg {
   text: string
   correction?: { fixed: string; explanation: string } | null
   newWords?: { word: string; translation: string }[]
+  hidden?: boolean // служебная первая реплика чата на тему, на экране не видна
+  topic?: string // тема чата (у служебной реплики)
+  words?: { word: string; translation: string }[] // новые слова темы (у служебной реплики)
 }

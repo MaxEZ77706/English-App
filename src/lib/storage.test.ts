@@ -123,3 +123,16 @@ describe('topic words', () => {
     expect(r.words.find((w) => w.word === 'cloud')?.topic).toBe('Погода')
   })
 })
+
+describe('chat with a topic opener', () => {
+  beforeEach(() => localStorage.clear())
+  it('keeps the hidden topic opener when old messages are trimmed', () => {
+    const opener = { role: 'user' as const, text: '[o]', hidden: true, topic: 'Магазин' }
+    const rest = Array.from({ length: MAX_CHAT_MESSAGES + 5 }, (_, i) => ({ role: (i % 2 ? 'user' : 'assistant') as 'user' | 'assistant', text: `m${i}` }))
+    expect(saveChat([opener, ...rest])).toBe(true)
+    const c = loadChat()
+    expect(c).toHaveLength(MAX_CHAT_MESSAGES)
+    expect(c[0]).toEqual(opener)
+    expect(c[c.length - 1].text).toBe(`m${MAX_CHAT_MESSAGES + 4}`)
+  })
+})
