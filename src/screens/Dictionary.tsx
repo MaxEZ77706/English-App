@@ -248,25 +248,28 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
         <p className="hint">Слов: {words.length}</p>
       </div>
 
-      <div>
-        <button type="button" className="btn" disabled={due.length === 0} onClick={startReview}>
-          Повторить ({Math.min(due.length, SESSION_SIZE)})
-        </button>
-        {due.length === 0 && <p className="hint dict-done">На сегодня всё повторено</p>}
-      </div>
-
       {sections.length > 0 && (
         <div className="dict-sections" role="group" aria-label="Темы">
           <button type="button" aria-pressed={section === null} onClick={() => setPicked(null)}>
             Все <span className="ds-count">{words.length}</span>
           </button>
           {sections.map((x) => (
-            <button key={x.name} type="button" aria-pressed={section === x.name} onClick={() => setPicked(x.name)}>
+            <button key={x.name} type="button" aria-pressed={section === x.name} onClick={(e) => {
+                setPicked(x.name)
+                e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+              }}>
               {x.name} <span className="ds-count">{x.count}</span>
             </button>
           ))}
         </div>
       )}
+
+      <div>
+        <button type="button" className="btn" disabled={due.length === 0} onClick={startReview}>
+          Повторить ({Math.min(due.length, SESSION_SIZE)})
+        </button>
+        {due.length === 0 && <p className="hint dict-done">На сегодня всё повторено</p>}
+      </div>
 
       <input
         type="text"
