@@ -83,10 +83,10 @@ function stubServer(check = '{"correction":null}') {
 const talkBodies = () =>
   fetchMock.mock.calls.filter((c) => c[0] === '/api/talk').map((c) => JSON.parse((c as unknown as [string, RequestInit])[1].body as string))
 
-function mountVoice(deps: VoiceDeps, onBadCode = vi.fn()) {
+function mountVoice(deps: VoiceDeps) {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  act(() => createRoot(el).render(<Voice profile={profile} code="c" onBadCode={onBadCode} deps={deps} />))
+  act(() => createRoot(el).render(<Voice profile={profile} deps={deps} />))
   return el
 }
 const click = (el: HTMLElement, label: string) =>
@@ -177,19 +177,12 @@ test('microphone permission denied is explained', async () => {
   expect(el.textContent).toContain('Начать урок')
 })
 
-test('missing ElevenLabs key and wrong access code are handled', async () => {
+test('missing ElevenLabs key is explained', async () => {
   const f = fakes({ getSttToken: async () => { throw new Error('voice_off') } })
   const el = mountVoice(f.deps)
   click(el, 'Начать урок')
   await flush()
   expect(el.textContent).toContain('не настроен')
-
-  const onBadCode = vi.fn()
-  const g = fakes({ getSttToken: async () => { throw new Error('bad_code') } })
-  mountVoice(g.deps, onBadCode)
-  click(document.body.lastElementChild as HTMLElement, 'Начать урок')
-  await flush()
-  expect(onBadCode).toHaveBeenCalled()
 })
 
 test('a broken recognition connection or a voice failure stops the lesson with a message', async () => {
@@ -242,14 +235,14 @@ test('lesson on a chosen topic: translation under English lines, colored correct
   const el = document.createElement('div')
   document.body.appendChild(el)
   const topic = { id: 'food', ru: 'Еда и кафе', en: 'Food and cafes', icon: 'cup' as const, tone: 'amber' }
-  act(() => createRoot(el).render(<Voice profile={profile} code="c" onBadCode={vi.fn()} deps={f.deps} topic={topic} />))
+  act(() => createRoot(el).render(<Voice profile={profile} deps={f.deps} topic={topic} />))
   expect(el.textContent).toContain('Еда и кафе')
   click(el, 'Начать урок')
   await flush()
 
   expect(talkBodies()[0].messages[0].content).toContain('chose the topic "Food and cafes"')
   // A2: перевод включён сразу и запрашивается, когда реплика дописана.
-  expect(translate).toHaveBeenCalledWith('c', 'Hello! Do you like coffee? Вы любите кофе?')
+  expect(translate).toHaveBeenCalledWith('Hello! Do you like coffee? Вы любите кофе?')
   expect(el.querySelector('.tr')?.textContent).toBe('Привет! Вы любите кофе? Вы любите кофе?')
 
   f.finishSpeech()
@@ -271,7 +264,7 @@ const shopTopic = { id: 'shop', ru: 'Магазин', en: 'Shopping', icon: 'car
 function mountTopic(deps: VoiceDeps) {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  act(() => createRoot(el).render(<Voice profile={profile} code="c" onBadCode={vi.fn()} deps={deps} topic={shopTopic} />))
+  act(() => createRoot(el).render(<Voice profile={profile} deps={deps} topic={shopTopic} />))
   return el
 }
 
@@ -288,7 +281,7 @@ test('topic lesson shows the words, saves them under the topic and sends them in
   click(el, 'Начать урок')
   await flush()
 
-  expect(topicWords).toHaveBeenCalledWith('c', profile, 'Shopping', ['tea'])
+  expect(topicWords).toHaveBeenCalledWith(profile, 'Shopping', ['tea'])
   const opener = talkBodies()[0].messages[0].content
   expect(opener).toContain('chose the topic "Shopping"')
   expect(opener).toContain('bread (хлеб), receipt (чек)')
@@ -324,14 +317,14 @@ test('changing the topic with the old conversation kept fetches new words and ne
   const el = document.createElement('div')
   document.body.appendChild(el)
   const root = createRoot(el)
-  act(() => root.render(<Voice profile={profile} code="c" onBadCode={vi.fn()} deps={f.deps} topic={shopTopic} />))
+  act(() => root.render(<Voice profile={profile} deps={f.deps} topic={shopTopic} />))
   click(el, 'Начать урок')
   await flush()
   f.finishSpeech()
   click(el, 'Закончить')
   await flush()
   const weather = { id: 'weather', ru: 'Погода', en: 'Weather and seasons', icon: 'sun' as const, tone: 'amber' }
-  act(() => root.render(<Voice profile={profile} code="c" onBadCode={vi.fn()} deps={f.deps} topic={weather} />))
+  act(() => root.render(<Voice profile={profile} deps={f.deps} topic={weather} />))
   click(el, 'Начать урок')
   await flush()
   expect(topicWords).toHaveBeenCalledTimes(2)

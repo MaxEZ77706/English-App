@@ -19,12 +19,12 @@ test('success parses raw and sends code, profile and last 20 messages', async ()
     text: `m${i}`,
     correction: { fixed: 'x', explanation: 'y' },
   }))
-  const r = await sendChat('abc', profile, many)
+  const r = await sendChat(profile, many)
   expect(r.reply).toBe('Hello!')
   const [url, init] = f.mock.calls[0]
   expect(url).toBe('/api/chat')
   expect(init.method).toBe('POST')
-  expect(init.headers['x-access-code']).toBe('abc')
+  expect(init.headers['x-access-code']).toBeUndefined()
   const body = JSON.parse(init.body)
   expect(body.profile).toEqual(profile)
   expect(body.messages).toHaveLength(20)
@@ -37,7 +37,7 @@ test('success parses raw and sends code, profile and last 20 messages', async ()
 
 test('assistant turns are JSON with null correction and empty words by default', async () => {
   const f = mockFetch(200, { raw: '{"reply":"ok","correction":null,"newWords":[]}' })
-  await sendChat('abc', profile, [
+  await sendChat(profile, [
     { role: 'user', text: 'Hi' },
     { role: 'assistant', text: 'Hello' },
     { role: 'user', text: 'Bye' },
@@ -47,34 +47,33 @@ test('assistant turns are JSON with null correction and empty words by default',
 })
 
 test.each([
-  [401, 'bad_code'],
   [429, 'limit'],
   [400, 'too_long'],
   [500, 'server'],
   [502, 'server'],
 ])('status %i -> %s', async (status, msg) => {
   mockFetch(status, { error: 'x' })
-  await expect(sendChat('c', profile, hist)).rejects.toThrow(msg)
+  await expect(sendChat(profile, hist)).rejects.toThrow(msg)
 })
 
 test('fetch failure -> network', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fail')))
-  await expect(sendChat('c', profile, hist)).rejects.toThrow('network')
+  await expect(sendChat(profile, hist)).rejects.toThrow('network')
 })
 
 test('ok but unreadable body -> server', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({}) }))
-  await expect(sendChat('c', profile, hist)).rejects.toThrow('server')
+  await expect(sendChat(profile, hist)).rejects.toThrow('server')
 })
 
 test('fetchTopicWords returns words and sends topic, profile and the last 300 known words', async () => {
   const f = mockFetch(200, { words: [{ word: 'bread', translation: 'хлеб' }, { word: 5 }] })
   const known = Array.from({ length: 310 }, (_, i) => `w${i}`)
-  const r = await fetchTopicWords('abc', profile, 'Shopping', known)
+  const r = await fetchTopicWords(profile, 'Shopping', known)
   expect(r).toEqual([{ word: 'bread', translation: 'хлеб' }])
   const [url, init] = f.mock.calls[0]
   expect(url).toBe('/api/words')
-  expect(init.headers['x-access-code']).toBe('abc')
+  expect(init.headers['x-access-code']).toBeUndefined()
   const body = JSON.parse(init.body)
   expect(body.topic).toBe('Shopping')
   expect(body.profile).toEqual(profile)
@@ -84,11 +83,11 @@ test('fetchTopicWords returns words and sends topic, profile and the last 300 kn
 
 test('fetchTopicWords returns [] on 500, network error and bad JSON', async () => {
   mockFetch(500)
-  expect(await fetchTopicWords('abc', profile, 'Shopping', [])).toEqual([])
+  expect(await fetchTopicWords(profile, 'Shopping', [])).toEqual([])
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
-  expect(await fetchTopicWords('abc', profile, 'Shopping', [])).toEqual([])
+  expect(await fetchTopicWords(profile, 'Shopping', [])).toEqual([])
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => { throw new Error('x') } }))
-  expect(await fetchTopicWords('abc', profile, 'Shopping', [])).toEqual([])
+  expect(await fetchTopicWords(profile, 'Shopping', [])).toEqual([])
 })
 
 test('fetchTopicWords gives up after 8 seconds and returns []', async () => {
@@ -100,7 +99,7 @@ test('fetchTopicWords gives up after 8 seconds and returns []', async () => {
       init.signal!.addEventListener('abort', () => { aborted = true; rej(new DOMException('aborted', 'AbortError')) })
     })),
   )
-  const p = fetchTopicWords('abc', profile, 'Shopping', [])
+  const p = fetchTopicWords(profile, 'Shopping', [])
   await vi.advanceTimersByTimeAsync(8000)
   expect(await p).toEqual([])
   expect(aborted).toBe(true)

@@ -1,7 +1,7 @@
 import { MAX_CUSTOM_TOPICS, makeTopic, TOPICS, type Topic } from '../data/topics'
 import type { ChatMsg, Profile, Word } from './types'
 
-const K = { profile: 'profile', words: 'words', chat: 'chat', code: 'code', seeded: 'seeded', topics: 'topics' }
+const K = { profile: 'profile', words: 'words', chat: 'chat', seeded: 'seeded', topics: 'topics' }
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -99,19 +99,6 @@ export function saveChat(ms: ChatMsg[]): boolean {
   if (ms.length <= MAX_CHAT_MESSAGES) return write(K.chat, ms)
   const head = ms[0]?.hidden ? [ms[0]] : []
   return write(K.chat, [...head, ...ms.slice(-(MAX_CHAT_MESSAGES - head.length))])
-}
-
-export function loadCode(): string | null {
-  const c = read<string | null>(K.code, null)
-  return typeof c === 'string' ? c : null
-}
-export const saveCode = (c: string): boolean => write(K.code, c)
-export function clearCode(): void {
-  try {
-    localStorage.removeItem(K.code)
-  } catch {
-    /* ignore */
-  }
 }
 
 export function loadTopics(): Topic[] {

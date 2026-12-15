@@ -21,19 +21,18 @@ export function splitSentences(buf: string): { done: string[]; rest: string } {
 export type VoiceError = ChatError | 'voice_off'
 
 function errorFor(status: number): VoiceError {
-  if (status === 401) return 'bad_code'
   if (status === 503) return 'voice_off'
   if (status === 429) return 'limit'
   if (status === 400) return 'too_long'
   return 'server'
 }
 
-async function post(path: string, code: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+async function post(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
   let res: Response
   try {
     res = await fetch(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-access-code': code },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
       signal,
     })
@@ -47,14 +46,13 @@ async function post(path: string, code: string, body: unknown, signal?: AbortSig
 
 // Реплика собеседника потоком; onText получает каждый новый кусок. Возвращает весь текст.
 export async function talk(
-  code: string,
   profile: Profile,
   history: Turn[],
   onText: (chunk: string) => void,
   signal?: AbortSignal,
 ): Promise<string> {
   const messages = history.slice(-20).map((t) => ({ role: t.role, content: t.text }))
-  const res = await post('/api/talk', code, { profile, messages }, signal)
+  const res = await post('/api/talk', { profile, messages }, signal)
   if (!res.body) {
     const all = await res.text()
     onText(all)
@@ -80,21 +78,21 @@ export async function talk(
   return all
 }
 
-export async function checkPhrase(code: string, profile: Profile, text: string, signal?: AbortSignal): Promise<Correction | null> {
-  const res = await post('/api/check', code, { profile, text: text.slice(0, 500) }, signal)
+export async function checkPhrase(profile: Profile, text: string, signal?: AbortSignal): Promise<Correction | null> {
+  const res = await post('/api/check', { profile, text: text.slice(0, 500) }, signal)
   const data = (await res.json()) as { raw?: unknown }
   return typeof data.raw === 'string' ? parseCheck(data.raw) : null
 }
 
-export async function translateLine(code: string, text: string, signal?: AbortSignal): Promise<string> {
-  const res = await post('/api/translate', code, { text: text.slice(0, 500) }, signal)
+export async function translateLine(text: string, signal?: AbortSignal): Promise<string> {
+  const res = await post('/api/translate', { text: text.slice(0, 500) }, signal)
   const data = (await res.json()) as { text?: unknown }
   if (typeof data.text !== 'string') throw new Error('server')
   return data.text
 }
 
-export async function getSttToken(code: string): Promise<string> {
-  const res = await post('/api/stt-token', code, {})
+export async function getSttToken(): Promise<string> {
+  const res = await post('/api/stt-token', {})
   const data = (await res.json()) as { token?: unknown }
   if (typeof data.token !== 'string') throw new Error('server')
   return data.token
@@ -102,7 +100,6 @@ export async function getSttToken(code: string): Promise<string> {
 
 // Не ждём озвучку бесконечно на плохой связи.
 export async function fetchTts(
-  code: string,
   text: string,
   signal?: AbortSignal,
   lang?: 'ru' | 'en',
@@ -113,7 +110,7 @@ export async function fetchTts(
   const onAbort = () => ctrl.abort()
   signal?.addEventListener('abort', onAbort)
   try {
-    const res = await post('/api/tts', code, { text: text.slice(0, 400), lang }, ctrl.signal)
+    const res = await post('/api/tts', { text: text.slice(0, 400), lang }, ctrl.signal)
     return await res.arrayBuffer()
   } catch (e) {
     if (ctrl.signal.aborted && !signal?.aborted) throw new Error('network')

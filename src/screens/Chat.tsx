@@ -11,7 +11,7 @@ import { canListen, listen } from '../lib/speech'
 import { addTopicWords, addWordChecked, loadChat, loadTopics, loadWords, saveChat, STORAGE_FULL } from '../lib/storage'
 import type { ChatMsg, Profile } from '../lib/types'
 
-const ERRORS: Record<Exclude<ChatError, 'bad_code'>, string> = {
+const ERRORS: Record<ChatError, string> = {
   limit: 'На сегодня лимит сообщений исчерпан, приходите завтра',
   network: 'Нет соединения с интернетом',
   too_long: 'Сообщение слишком длинное',
@@ -29,13 +29,9 @@ const keyOf = (w: string) => w.trim().toLowerCase()
 
 export default function Chat({
   profile,
-  code,
-  onBadCode,
   active = true,
 }: {
   profile: Profile
-  code: string
-  onBadCode: () => void
   active?: boolean
 }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>(loadChat)
@@ -69,14 +65,13 @@ export default function Chat({
     setBusy(true)
     setError(null)
     try {
-      const r = await sendChat(code, profile, history)
+      const r = await sendChat(profile, history)
       if (g !== genRef.current) return
       update([...history, { role: 'assistant', text: r.reply, correction: r.correction, newWords: r.newWords }])
     } catch (e) {
       if (g !== genRef.current) return
       const m = e instanceof Error ? e.message : 'server'
-      if (m === 'bad_code') onBadCode()
-      else setError(ERRORS[m as keyof typeof ERRORS] ?? ERRORS.server)
+      setError(ERRORS[m as keyof typeof ERRORS] ?? ERRORS.server)
     } finally {
       if (g === genRef.current) setBusy(false)
     }
@@ -101,7 +96,7 @@ export default function Chat({
     const g = ++genRef.current
     setBusy(true)
     setError(null)
-    const got = await fetchTopicWords(code, profile, t.en, loadWords().map((w) => w.word))
+    const got = await fetchTopicWords(profile, t.en, loadWords().map((w) => w.word))
     if (g !== genRef.current) return
     // Показываем и учим только то, чего в словаре действительно не было.
     const r = addTopicWords(got, t.ru)
@@ -202,7 +197,7 @@ export default function Chat({
             <div key={i} className="msg bot">
               <div className="bubble">
                 <Said text={m.text} />
-                <button type="button" className="listen" onClick={() => readAloud(code, m.text)}>
+                <button type="button" className="listen" onClick={() => readAloud(m.text)}>
                   <Icon name="speaker" size={20} />
                   Прослушать
                 </button>

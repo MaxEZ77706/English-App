@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addTopic, addTopicWords, topicOf, GENERAL_TOPIC, loadTopics, removeTopic, addWord, addWordChecked, saveChat, saveWords, MAX_CHAT_MESSAGES, loadProfile, loadWords, saveProfile, loadChat, loadCode, saveCode, isSeeded, markSeeded } from './storage'
+import { addTopic, addTopicWords, topicOf, GENERAL_TOPIC, loadTopics, removeTopic, addWord, addWordChecked, saveChat, saveWords, MAX_CHAT_MESSAGES, loadProfile, loadWords, saveProfile, loadChat, isSeeded, markSeeded } from './storage'
 
 beforeEach(() => localStorage.clear())
 
@@ -12,12 +12,9 @@ describe('storage', () => {
     saveProfile({ age: 60, level: 'A2' })
     expect(loadProfile()).toEqual({ age: 60, level: 'A2' })
   })
-  it('defaults for words, chat, code', () => {
+  it('defaults for words and chat', () => {
     expect(loadWords()).toEqual([])
     expect(loadChat()).toEqual([])
-    expect(loadCode()).toBeNull()
-    saveCode('abc')
-    expect(loadCode()).toBe('abc')
   })
   it('addWord dedupes case-insensitively', () => {
     addWord('Apple', 'яблоко')
@@ -55,7 +52,6 @@ describe('storage when setItem throws (quota)', () => {
     expect(saveChat([{ role: 'user', text: 'x' }])).toBe(false)
     expect(saveWords([])).toBe(false)
     expect(saveProfile({ age: 60, level: 'A2' })).toBe(false)
-    expect(saveCode('c')).toBe(false)
     expect(markSeeded()).toBe(false)
     expect(addWordChecked('cat', 'кошка').ok).toBe(false)
     expect(() => addWord('dog', 'собака')).not.toThrow()

@@ -1,11 +1,9 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
 import { buildCheckPrompt, buildSystemPrompt, buildVoicePrompt, buildWordsPrompt, parseWords } from '../../src/lib/prompt.js'
 import type { Level, Profile } from '../../src/lib/types.js'
 
 export type ChatMsg = { role: 'user' | 'assistant'; content: string }
 
 export type BaseDeps = {
-  accessCode: string
   limit: number
   counter: Map<string, number>
 }
@@ -23,11 +21,6 @@ const MAX_USER_CHARS = 2000
 const MAX_ASSISTANT_CHARS = 4000
 const MAX_TOTAL_CHARS = 16000
 const MAX_CHECK_CHARS = 500
-
-function sameCode(a: string | undefined, b: string): boolean {
-  const h = (v: string) => createHash('sha256').update(v).digest()
-  return timingSafeEqual(h(a ?? ''), h(b)) && a !== undefined
-}
 
 const bad: Result = { status: 400, json: { error: 'bad_request' } }
 
@@ -63,15 +56,9 @@ function parseBody(body: unknown): { profile: Profile; messages: ChatMsg[] } | n
   return { profile, messages: kept }
 }
 
-// Код и дневной лимит; null — можно продолжать. Лимит у каждого вида запросов свой.
-function gate(code: string | undefined, deps: BaseDeps): Result | null {
-  if (!deps.accessCode) return { status: 500, json: { error: 'not_configured' } }
-  if (!sameCode(code, deps.accessCode)) return { status: 401, json: { error: 'bad_code' } }
-  return null
-}
-
-function takeQuota(kind: string, code: string | undefined, deps: BaseDeps): Result | null {
-  const key = `${kind}|${code}|${new Date().toISOString().slice(0, 10)}`
+// Дневной лимит, общий для всех: у каждого вида запросов свой счётчик.
+function takeQuota(kind: string, deps: BaseDeps): Result | null {
+  const key = `${kind}|${new Date().toISOString().slice(0, 10)}`
   const used = deps.counter.get(key) ?? 0
   if (used >= deps.limit) return { status: 429, json: { error: 'limit' } }
   deps.counter.set(key, used + 1)
@@ -79,14 +66,12 @@ function takeQuota(kind: string, code: string | undefined, deps: BaseDeps): Resu
 }
 
 export async function handle(
-  req: { code: string | undefined; body: unknown },
+  req: { body: unknown },
   deps: Deps,
 ): Promise<Result> {
-  const denied = gate(req.code, deps)
-  if (denied) return denied
   const parsed = parseBody(req.body)
   if (!parsed) return bad
-  const over = takeQuota('chat', req.code, deps)
+  const over = takeQuota('chat', deps)
   if (over) return over
 
   try {
@@ -112,15 +97,13 @@ export type TalkDeps = BaseDeps & {
 
 // Потоковая реплика. Ошибка до первого текста — 502; после — поток просто заканчивается.
 export async function runTalk(
-  req: { code: string | undefined; body: unknown; signal?: AbortSignal },
+  req: { body: unknown; signal?: AbortSignal },
   deps: TalkDeps,
   sink: Sink,
 ): Promise<void> {
-  const denied = gate(req.code, deps)
-  if (denied) return sink.json(denied.status, denied.json)
   const parsed = parseBody(req.body)
   if (!parsed) return sink.json(bad.status, bad.json)
-  const over = takeQuota('talk', req.code, deps)
+  const over = takeQuota('talk', deps)
   if (over) return sink.json(over.status, over.json)
 
   let started = false
@@ -141,16 +124,14 @@ export async function runTalk(
 }
 
 export async function handleCheck(
-  req: { code: string | undefined; body: unknown },
+  req: { body: unknown },
   deps: Deps,
 ): Promise<Result> {
-  const denied = gate(req.code, deps)
-  if (denied) return denied
   if (typeof req.body !== 'object' || req.body === null) return bad
   const { text } = req.body as Record<string, unknown>
   const profile = parseProfile((req.body as Record<string, unknown>).profile)
   if (!profile || typeof text !== 'string' || !text.trim() || text.length > MAX_CHECK_CHARS) return bad
-  const over = takeQuota('check', req.code, deps)
+  const over = takeQuota('check', deps)
   if (over) return over
 
   try {
@@ -168,18 +149,16 @@ const MAX_KNOWN = 300
 const MAX_WORD_CHARS = 60
 
 export async function handleWords(
-  req: { code: string | undefined; body: unknown },
+  req: { body: unknown },
   deps: Deps,
 ): Promise<Result> {
-  const denied = gate(req.code, deps)
-  if (denied) return denied
   if (typeof req.body !== 'object' || req.body === null) return bad
   const { topic, known } = req.body as Record<string, unknown>
   const profile = parseProfile((req.body as Record<string, unknown>).profile)
   if (!profile || typeof topic !== 'string' || !topic.trim() || topic.length > MAX_TOPIC_CHARS) return bad
   if (!Array.isArray(known) || known.length > MAX_KNOWN) return bad
   if (!known.every((k) => typeof k === 'string' && k.length <= MAX_WORD_CHARS)) return bad
-  const over = takeQuota('words', req.code, deps)
+  const over = takeQuota('words', deps)
   if (over) return over
   const knownWords = known as string[]
   try {
@@ -195,15 +174,13 @@ export async function handleWords(
 export type TranslateDeps = BaseDeps & { translate: (text: string) => Promise<string> }
 
 export async function handleTranslate(
-  req: { code: string | undefined; body: unknown },
+  req: { body: unknown },
   deps: TranslateDeps,
 ): Promise<Result> {
-  const denied = gate(req.code, deps)
-  if (denied) return denied
   if (typeof req.body !== 'object' || req.body === null) return bad
   const { text } = req.body as Record<string, unknown>
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_CHECK_CHARS) return bad
-  const over = takeQuota('translate', req.code, deps)
+  const over = takeQuota('translate', deps)
   if (over) return over
   try {
     return { status: 200, json: { text: await deps.translate(text.trim()) } }
@@ -219,11 +196,9 @@ const voiceOff: Result = { status: 503, json: { error: 'voice_not_configured' } 
 
 export type SttDeps = BaseDeps & { configured: boolean; createToken: () => Promise<string> }
 
-export async function handleSttToken(req: { code: string | undefined }, deps: SttDeps): Promise<Result> {
-  const denied = gate(req.code, deps)
-  if (denied) return denied
+export async function handleSttToken(deps: SttDeps): Promise<Result> {
   if (!deps.configured) return voiceOff
-  const over = takeQuota('stt', req.code, deps)
+  const over = takeQuota('stt', deps)
   if (over) return over
   try {
     return { status: 200, json: { token: await deps.createToken() } }
@@ -239,17 +214,15 @@ export type TtsDeps = BaseDeps & {
 export type TtsResult = Result & { audio?: ArrayBuffer }
 
 export async function handleTts(
-  req: { code: string | undefined; body: unknown; signal?: AbortSignal },
+  req: { body: unknown; signal?: AbortSignal },
   deps: TtsDeps,
 ): Promise<TtsResult> {
-  const denied = gate(req.code, deps)
-  if (denied) return denied
   if (!deps.configured) return voiceOff
   const b = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {}
   const text = b.text
   const lang = b.lang === 'ru' || b.lang === 'en' ? b.lang : undefined
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_CHARS) return bad
-  const over = takeQuota('tts', req.code, deps)
+  const over = takeQuota('tts', deps)
   if (over) return over
   try {
     return { status: 200, json: null, audio: await deps.synth(text.trim(), req.signal, lang) }

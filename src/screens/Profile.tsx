@@ -5,10 +5,9 @@ import Onboarding from './Onboarding'
 interface Props {
   profile: ProfileData
   onSave: (p: ProfileData) => void
-  onChangeCode: () => void
 }
 
-export default function Profile({ profile, onSave, onChangeCode }: Props) {
+export default function Profile({ profile, onSave }: Props) {
   const [saved, setSaved] = useState(false)
   return (
     <>
@@ -21,18 +20,11 @@ export default function Profile({ profile, onSave, onChangeCode }: Props) {
           setSaved(true)
         }}
       />
-      <div className="screen stack" style={{ paddingTop: 0 }}>
-        {saved && <p role="status">Сохранено.</p>}
-        <button
-          className="btn secondary"
-          type="button"
-          onClick={() => {
-            if (confirm('Сменить код доступа? Потребуется ввести код заново.')) onChangeCode()
-          }}
-        >
-          Сменить код доступа
-        </button>
-      </div>
+      {saved && (
+        <div className="screen stack" style={{ paddingTop: 0 }}>
+          <p role="status">Сохранено.</p>
+        </div>
+      )}
     </>
   )
 }

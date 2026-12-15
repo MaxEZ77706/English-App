@@ -11,15 +11,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(405).json({ error: 'method_not_allowed' })
     return
   }
-  const header = req.headers['x-access-code']
-  const code = Array.isArray(header) ? header[0] : header
   const apiKey = process.env.ANTHROPIC_API_KEY ?? ''
   const limit = Number(process.env.DAILY_LIMIT) || 100
 
   const out = await handle(
-    { code, body: req.body },
+    { body: req.body },
     {
-      accessCode: process.env.ACCESS_CODE ?? '',
       limit,
       counter,
       callModel: (system, msgs) => callClaude(apiKey, system, msgs),

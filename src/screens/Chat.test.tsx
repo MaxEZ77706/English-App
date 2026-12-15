@@ -10,11 +10,11 @@ import Chat from './Chat'
 const profile = { age: 60, level: 'A2' as const }
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 
-function mount(onBadCode = vi.fn()) {
+function mount() {
   const el = document.createElement('div')
   document.body.appendChild(el)
-  act(() => createRoot(el).render(<Chat profile={profile} code="c" onBadCode={onBadCode} />))
-  return { el, onBadCode }
+  act(() => createRoot(el).render(<Chat profile={profile} />))
+  return { el }
 }
 function typeMsg(el: HTMLElement, v: string) {
   const ta = el.querySelector('textarea')!
@@ -56,15 +56,6 @@ test('send -> bot reply, correction, word chip, persisted', async () => {
   act(() => (chip as HTMLElement).click())
   expect(el.textContent).toContain('cook в словаре')
   expect(JSON.parse(localStorage.getItem('words')!)[0].word).toBe('cook')
-})
-
-test('401 calls onBadCode', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: 'bad_code' }) }))
-  const { el, onBadCode } = mount()
-  typeMsg(el, 'Hi')
-  sendClick(el)
-  await flush()
-  expect(onBadCode).toHaveBeenCalled()
 })
 
 test('network error shows message and retry works', async () => {

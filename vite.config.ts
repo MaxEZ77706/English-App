@@ -7,7 +7,7 @@ import { createSttToken, pickVoice, synthesize } from './api/_lib/eleven.ts'
 import { handle, handleCheck, handleWords, handleSttToken, handleTranslate, handleTts, runTalk } from './api/_lib/handler.ts'
 import { callCheck, callClaude, callTranslate, callWords, streamClaude } from './api/_lib/model.ts'
 
-// Только для `npm run dev`: отдаёт /api/chat, /api/check и /api/talk без Vercel CLI.
+// Только для `npm run dev`: отдаёт /api/* без Vercel CLI.
 // Переменные читаются из .env.local без префикса VITE_, поэтому в клиент не попадают.
 function devApi(env: Record<string, string>): Plugin {
   const counters = {
@@ -21,7 +21,6 @@ function devApi(env: Record<string, string>): Plugin {
   }
   const elKey = env.ELEVENLABS_API_KEY ?? ''
   const base = (counter: Map<string, number>) => ({
-    accessCode: env.ACCESS_CODE ?? '',
     limit: Number(env.DAILY_LIMIT) || 100,
     counter,
   })
@@ -32,7 +31,7 @@ function devApi(env: Record<string, string>): Plugin {
     configureServer(server) {
       const route = (
         path: string,
-        run: (code: string | undefined, body: unknown, res: ServerResponse) => Promise<void>,
+        run: (body: unknown, res: ServerResponse) => Promise<void>,
       ) =>
         server.middlewares.use(path, (req, res) => {
           if (req.method !== 'POST') return sendJson(res, 405, { error: 'method_not_allowed' })
@@ -45,52 +44,50 @@ function devApi(env: Record<string, string>): Plugin {
             } catch {
               body = undefined
             }
-            const header = req.headers['x-access-code']
-            await run(Array.isArray(header) ? header[0] : header, body, res)
+            await run(body, res)
           })
         })
 
-      route('/api/chat', async (code, body, res) => {
+      route('/api/chat', async (body, res) => {
         const out = await handle(
-          { code, body },
+          { body },
           { ...base(counters.chat), callModel: (system, msgs) => callClaude(apiKey, system, msgs) },
         )
         sendJson(res, out.status, out.json)
       })
-      route('/api/check', async (code, body, res) => {
+      route('/api/check', async (body, res) => {
         const out = await handleCheck(
-          { code, body },
+          { body },
           { ...base(counters.check), callModel: (system, msgs) => callCheck(apiKey, system, msgs) },
         )
         sendJson(res, out.status, out.json)
       })
-      route('/api/words', async (code, body, res) => {
+      route('/api/words', async (body, res) => {
         const out = await handleWords(
-          { code, body },
+          { body },
           { ...base(counters.words), callModel: (system, msgs) => callWords(apiKey, system, msgs) },
         )
         sendJson(res, out.status, out.json)
       })
-      route('/api/translate', async (code, body, res) => {
+      route('/api/translate', async (body, res) => {
         const b = base(counters.translate)
-        const out = await handleTranslate({ code, body }, { ...b, limit: b.limit * 4, translate: (text) => callTranslate(apiKey, text) })
+        const out = await handleTranslate({ body }, { ...b, limit: b.limit * 4, translate: (text) => callTranslate(apiKey, text) })
         sendJson(res, out.status, out.json)
       })
-      route('/api/stt-token', async (code, _body, res) => {
+      route('/api/stt-token', async (_body, res) => {
         const out = await handleSttToken(
-          { code },
           { ...base(counters.stt), configured: !!elKey, createToken: () => createSttToken(elKey) },
         )
         sendJson(res, out.status, out.json)
       })
-      route('/api/tts', async (code, body, res) => {
+      route('/api/tts', async (body, res) => {
         const ctrl = new AbortController()
         res.on('close', () => {
           if (!res.writableEnded) ctrl.abort()
         })
         const b = base(counters.tts)
         const out = await handleTts(
-          { code, body, signal: ctrl.signal },
+          { body, signal: ctrl.signal },
           { ...b, limit: b.limit * 12, configured: !!elKey, synth: (text, signal, lang) => synthesize(elKey, pickVoice(env, lang), text, signal, lang) },
         )
         if (!out.audio) return sendJson(res, out.status, out.json)
@@ -98,13 +95,13 @@ function devApi(env: Record<string, string>): Plugin {
         res.setHeader('Content-Type', 'audio/mpeg')
         res.end(Buffer.from(out.audio))
       })
-      route('/api/talk', (code, body, res) => {
+      route('/api/talk', (body, res) => {
         const ctrl = new AbortController()
         res.on('close', () => {
           if (!res.writableEnded) ctrl.abort()
         })
         return runTalk(
-          { code, body, signal: ctrl.signal },
+          { body, signal: ctrl.signal },
           {
             ...base(counters.talk),
             stream: (system, msgs, onText, signal) => streamClaude(apiKey, system, msgs, onText, signal),

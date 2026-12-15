@@ -39,7 +39,7 @@ describe('talk', () => {
     const fetchMock = vi.fn(async () => streamResponse(['Oh ', 'nice!']))
     vi.stubGlobal('fetch', fetchMock)
     const chunks: string[] = []
-    const all = await talk('c0de', profile, [{ role: 'user', text: 'hi' }], (c) => chunks.push(c))
+    const all = await talk(profile, [{ role: 'user', text: 'hi' }], (c) => chunks.push(c))
     expect(all).toBe('Oh nice!')
     expect(chunks.join('')).toBe('Oh nice!')
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
@@ -48,15 +48,15 @@ describe('talk', () => {
   })
 
   it('maps HTTP errors', async () => {
-    for (const [status, err] of [[401, 'bad_code'], [429, 'limit'], [502, 'server']] as const) {
+    for (const [status, err] of [[429, 'limit'], [502, 'server']] as const) {
       vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status })))
-      await expect(talk('c', profile, [{ role: 'user', text: 'hi' }], () => {})).rejects.toThrow(err)
+      await expect(talk(profile, [{ role: 'user', text: 'hi' }], () => {})).rejects.toThrow(err)
     }
   })
 
   it('reports network failures', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline') }))
-    await expect(talk('c', profile, [{ role: 'user', text: 'hi' }], () => {})).rejects.toThrow('network')
+    await expect(talk(profile, [{ role: 'user', text: 'hi' }], () => {})).rejects.toThrow('network')
   })
 })
 
@@ -64,12 +64,12 @@ describe('checkPhrase', () => {
   it('returns the correction', async () => {
     const raw = JSON.stringify({ correction: { fixed: 'I went.', explanation: 'Прошедшее время.' } })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ raw }), { status: 200 })))
-    expect(await checkPhrase('c', profile, 'I go')).toEqual({ fixed: 'I went.', explanation: 'Прошедшее время.' })
+    expect(await checkPhrase(profile, 'I go')).toEqual({ fixed: 'I went.', explanation: 'Прошедшее время.' })
   })
   it('returns null when there is nothing to fix or the answer is unreadable', async () => {
     for (const raw of ['{"correction":null}', 'oops']) {
       vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ raw }), { status: 200 })))
-      expect(await checkPhrase('c', profile, 'I went')).toBeNull()
+      expect(await checkPhrase(profile, 'I went')).toBeNull()
     }
   })
 })

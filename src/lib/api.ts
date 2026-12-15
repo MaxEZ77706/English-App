@@ -1,9 +1,9 @@
 import { parseReply, type ParsedReply, type TopicWord } from './prompt'
 import type { ChatMsg, Profile } from './types'
 
-export type ChatError = 'bad_code' | 'limit' | 'network' | 'too_long' | 'server'
+export type ChatError = 'limit' | 'network' | 'too_long' | 'server'
 
-export async function sendChat(code: string, profile: Profile, history: ChatMsg[]): Promise<ParsedReply> {
+export async function sendChat(profile: Profile, history: ChatMsg[]): Promise<ParsedReply> {
   // Реплики ассистента отправляем в том же JSON-формате, в котором модель отвечает.
   const messages = history.slice(-20).map((m) => ({
     role: m.role,
@@ -16,13 +16,12 @@ export async function sendChat(code: string, profile: Profile, history: ChatMsg[
   try {
     res = await fetch('/api/chat', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-access-code': code },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ profile, messages }),
     })
   } catch {
     throw new Error('network')
   }
-  if (res.status === 401) throw new Error('bad_code')
   if (res.status === 429) throw new Error('limit')
   if (res.status === 400) throw new Error('too_long')
   if (!res.ok) throw new Error('server')
@@ -41,7 +40,6 @@ const WORDS_WAIT_MS = 8000 // дольше слова не ждём: урок и
 
 // Новые слова к теме. Никогда не бросает: если не вышло, урок идёт без набора слов.
 export async function fetchTopicWords(
-  code: string,
   profile: Profile,
   topic: string,
   known: string[],
@@ -52,7 +50,7 @@ export async function fetchTopicWords(
     const res = await fetch('/api/words', {
       signal: ctrl.signal,
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-access-code': code },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         profile,
         topic: topic.slice(0, 60),

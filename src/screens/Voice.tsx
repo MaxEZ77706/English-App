@@ -30,7 +30,7 @@ const SILENCE_MS = SILENCE_SECONDS * 1000
 const SESSION_MS = LESSON_MINUTES * 60_000
 const AFTER_SPEECH_MS = 300
 const STUCK_MS = 45_000 // учитель «думает» или «говорит» дольше — что-то зависло
-const FATAL = new Set(['bad_code', 'limit', 'voice_off'])
+const FATAL = new Set(['limit', 'voice_off'])
 const LONG_LESSON = 'Урок длился 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.'
 
 const STATUS: Record<Phase, string> = {
@@ -42,7 +42,7 @@ const STATUS: Record<Phase, string> = {
 }
 
 
-const ERRORS: Record<Exclude<VoiceError, 'bad_code'>, string> = {
+const ERRORS: Record<VoiceError, string> = {
   limit: 'На сегодня лимит занятий исчерпан, приходите завтра.',
   network: 'Нет соединения с интернетом.',
   too_long: 'Урок получился слишком длинным. Нажмите «Новый урок».',
@@ -59,10 +59,10 @@ export type VoiceDeps = {
     fetchAudio: (t: string, s: AbortSignal, lang: 'ru' | 'en') => Promise<ArrayBuffer>,
     onError: (e: unknown) => void,
   ): Player
-  getSttToken(code: string): Promise<string>
+  getSttToken(): Promise<string>
   supported(): boolean
-  translate?(code: string, text: string): Promise<string>
-  topicWords?(code: string, profile: Profile, topic: string, known: string[]): Promise<TopicWord[]>
+  translate?(text: string): Promise<string>
+  topicWords?(profile: Profile, topic: string, known: string[]): Promise<TopicWord[]>
 }
 
 const realDeps: VoiceDeps = {
@@ -72,15 +72,15 @@ const realDeps: VoiceDeps = {
   createPlayer,
   getSttToken,
   supported: micSupported,
-  translate: (code, text) => translateLine(code, text),
+  translate: (text) => translateLine(text),
   topicWords: fetchTopicWords,
 }
 
 // Слова к теме без ошибок: при любом сбое — пустой список (тайм-аут внутри fetchTopicWords).
-function wordsFor(deps: VoiceDeps, code: string, profile: Profile, topic: string): Promise<TopicWord[]> {
+function wordsFor(deps: VoiceDeps, profile: Profile, topic: string): Promise<TopicWord[]> {
   if (!deps.topicWords) return Promise.resolve([])
   const known = loadWords().map((w) => w.word)
-  return deps.topicWords(code, profile, topic, known).catch(() => [] as TopicWord[])
+  return deps.topicWords(profile, topic, known).catch(() => [] as TopicWord[])
 }
 
 const hasEnglish = (text: string) => markEnglish(text).some((p) => p.en)
@@ -102,16 +102,12 @@ function Mine({ text, correction }: { text: string; correction?: Correction | nu
 
 export default function Voice({
   profile,
-  code,
-  onBadCode,
   active = true,
   deps = realDeps,
   topic = null,
   onClearTopic,
 }: {
   profile: Profile
-  code: string
-  onBadCode: () => void
   active?: boolean
   deps?: VoiceDeps
   topic?: Topic | null
@@ -160,7 +156,7 @@ export default function Voice({
   function translate(id: number, text: string) {
     if (!deps.translate || trAsked.current.has(id) || !hasEnglish(text)) return
     trAsked.current.add(id)
-    deps.translate(code, text).then(
+    deps.translate(text).then(
       (t) => setTr((prev) => ({ ...prev, [id]: t })),
       () => trAsked.current.delete(id),
     )
@@ -267,11 +263,6 @@ export default function Voice({
 
   function fail(e: unknown) {
     const err = (e instanceof Error ? e.message : 'server') as VoiceError
-    if (err === 'bad_code') {
-      stopAll()
-      onBadCode()
-      return
-    }
     stopAll(ERRORS[err] ?? ERRORS.server)
   }
 
@@ -307,7 +298,7 @@ export default function Voice({
 
     if (text !== null) {
       // Проверка идёт параллельно и не задерживает ответ.
-      checkPhrase(code, profile, text).then(
+      checkPhrase(profile, text).then(
         (c) => patch(userItem.id, { correction: c }),
         () => patch(userItem.id, { correction: null }),
       )
@@ -321,7 +312,6 @@ export default function Voice({
     let shown = ''
     try {
       await talk(
-        code,
         profile,
         history,
         (chunk) => {
@@ -369,7 +359,7 @@ export default function Voice({
     const t = topicRef.current
     const fresh = !!t && (itemsRef.current.length === 0 || wordsRef.current?.topicId !== t.id)
     teachRef.current = []
-    const wordsP = fresh && t ? wordsFor(deps, code, profile, t.en) : null
+    const wordsP = fresh && t ? wordsFor(deps, profile, t.en) : null
 
     const wl = (navigator as Navigator & { wakeLock?: { request(t: 'screen'): Promise<{ release(): Promise<void> }> } })
       .wakeLock
@@ -404,7 +394,7 @@ export default function Voice({
 
     let token: string
     try {
-      token = await deps.getSttToken(code)
+      token = await deps.getSttToken()
     } catch (e) {
       if (!stale()) fail(e)
       return
@@ -435,7 +425,7 @@ export default function Voice({
     })
     mic.onChunk((pcm) => scribeRef.current?.send(pcm))
     // Одна неудачная фраза не прерывает урок: текст и так на экране. Останавливаемся только на серьёзном.
-    playerRef.current = deps.createPlayer(ctx, (t, s, lang) => fetchTts(code, t, s, lang), (e) => {
+    playerRef.current = deps.createPlayer(ctx, (t, s, lang) => fetchTts(t, s, lang), (e) => {
       if (!stale() && e instanceof Error && FATAL.has(e.message)) fail(e)
     })
 

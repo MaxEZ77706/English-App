@@ -10,7 +10,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(405).json({ error: 'method_not_allowed' })
     return
   }
-  const header = req.headers['x-access-code']
   const apiKey = process.env.ANTHROPIC_API_KEY ?? ''
   // Пользователь нажал «Перебить» или ушёл — прекращаем генерацию, чтобы не платить за неё.
   const ctrl = new AbortController()
@@ -18,9 +17,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!res.writableEnded) ctrl.abort()
   })
   await runTalk(
-    { code: Array.isArray(header) ? header[0] : header, body: req.body, signal: ctrl.signal },
+    { body: req.body, signal: ctrl.signal },
     {
-      accessCode: process.env.ACCESS_CODE ?? '',
       limit: Number(process.env.DAILY_LIMIT) || 100,
       counter,
       stream: (system, msgs, onText, signal) => streamClaude(apiKey, system, msgs, onText, signal),

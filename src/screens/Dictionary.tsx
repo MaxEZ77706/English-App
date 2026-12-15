@@ -2,7 +2,6 @@ import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { LEVEL_WORDS } from '../data/words'
 import { readAloud } from '../lib/readAloud'
-import { speak } from '../lib/speech'
 import { addWordChecked, GENERAL_TOPIC, isSeeded, loadWords, markSeeded, saveWords, STORAGE_FULL, topicOf } from '../lib/storage'
 import { dueWords, review } from '../lib/srs'
 import type { Profile, Word } from '../lib/types'
@@ -73,8 +72,8 @@ interface Session {
   remembered: number
 }
 
-export default function Dictionary({ profile, active, code }: { profile: Profile; active: boolean; code?: string }) {
-  const say = (text: string) => (code ? readAloud(code, text) : speak(text))
+export default function Dictionary({ profile, active }: { profile: Profile; active: boolean }) {
+  const say = (text: string) => readAloud(text)
   const [init] = useState(() => seedAndLoad(profile.level))
   const [words, setWords] = useState<Word[]>(init.words)
   const [saveError, setSaveError] = useState<string | null>(init.ok ? null : STORAGE_FULL)

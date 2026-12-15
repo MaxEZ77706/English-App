@@ -10,12 +10,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     res.status(405).json({ error: 'method_not_allowed' })
     return
   }
-  const header = req.headers['x-access-code']
   const key = process.env.ELEVENLABS_API_KEY ?? ''
   const out = await handleSttToken(
-    { code: Array.isArray(header) ? header[0] : header },
     {
-      accessCode: process.env.ACCESS_CODE ?? '',
       limit: Number(process.env.DAILY_LIMIT) || 100,
       counter,
       configured: !!key,
