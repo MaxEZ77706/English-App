@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { CHECK_SCHEMA, REPLY_SCHEMA, TRANSLATE_PROMPT } from '../../src/lib/prompt.js'
+import { CHECK_SCHEMA, REPLY_SCHEMA, TRANSLATE_PROMPT, WORDS_SCHEMA } from '../../src/lib/prompt.js'
 import type { ChatMsg } from './handler.js'
 
 export const MODEL = 'claude-haiku-5-5'
@@ -41,6 +41,25 @@ export async function callCheck(apiKey: string, system: string, msgs: ChatMsg[])
     messages: msgs,
     thinking: { type: 'disabled' },
     output_config: { effort: 'low', format: { type: 'json_schema', schema: CHECK_SCHEMA } },
+  })
+  if (res.stop_reason === 'max_tokens' || res.stop_reason === 'refusal') {
+    throw new Error(`model stopped: ${res.stop_reason}`)
+  }
+  const block = res.content.find((b) => b.type === 'text')
+  if (!block || block.type !== 'text' || !block.text) throw new Error('no text block')
+  return block.text
+}
+
+// Новые слова к теме: короткий JSON, без «размышлений».
+export async function callWords(apiKey: string, system: string, msgs: ChatMsg[]): Promise<string> {
+  const client = new Anthropic({ apiKey })
+  const res = await client.messages.create({
+    model: MODEL,
+    max_tokens: 600,
+    system,
+    messages: msgs,
+    thinking: { type: 'disabled' },
+    output_config: { effort: 'low', format: { type: 'json_schema', schema: WORDS_SCHEMA } },
   })
   if (res.stop_reason === 'max_tokens' || res.stop_reason === 'refusal') {
     throw new Error(`model stopped: ${res.stop_reason}`)

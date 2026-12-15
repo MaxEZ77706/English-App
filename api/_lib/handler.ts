@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { buildCheckPrompt, buildSystemPrompt, buildVoicePrompt } from '../../src/lib/prompt.js'
+import { buildCheckPrompt, buildSystemPrompt, buildVoicePrompt, buildWordsPrompt, parseWords } from '../../src/lib/prompt.js'
 import type { Level, Profile } from '../../src/lib/types.js'
 
 export type ChatMsg = { role: 'user' | 'assistant'; content: string }
@@ -156,6 +156,37 @@ export async function handleCheck(
   try {
     const raw = await deps.callModel(buildCheckPrompt(profile), [{ role: 'user', content: text }])
     return { status: 200, json: { raw } }
+  } catch {
+    return { status: 502, json: { error: 'upstream' } }
+  }
+}
+
+/* ---------- Новые слова по теме ---------- */
+
+const MAX_TOPIC_CHARS = 60
+const MAX_KNOWN = 300
+const MAX_WORD_CHARS = 60
+
+export async function handleWords(
+  req: { code: string | undefined; body: unknown },
+  deps: Deps,
+): Promise<Result> {
+  const denied = gate(req.code, deps)
+  if (denied) return denied
+  if (typeof req.body !== 'object' || req.body === null) return bad
+  const { topic, known } = req.body as Record<string, unknown>
+  const profile = parseProfile((req.body as Record<string, unknown>).profile)
+  if (!profile || typeof topic !== 'string' || !topic.trim() || topic.length > MAX_TOPIC_CHARS) return bad
+  if (!Array.isArray(known) || known.length > MAX_KNOWN) return bad
+  if (!known.every((k) => typeof k === 'string' && k.length <= MAX_WORD_CHARS)) return bad
+  const over = takeQuota('words', req.code, deps)
+  if (over) return over
+  const knownWords = known as string[]
+  try {
+    const raw = await deps.callModel(buildWordsPrompt(profile, topic.trim(), knownWords), [
+      { role: 'user', content: `Choose the words for the topic "${topic.trim()}".` },
+    ])
+    return { status: 200, json: { words: parseWords(raw, knownWords) } }
   } catch {
     return { status: 502, json: { error: 'upstream' } }
   }

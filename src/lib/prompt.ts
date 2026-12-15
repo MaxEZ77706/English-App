@@ -230,3 +230,66 @@ export function parseCheck(raw: string): Correction | null {
   }
   return null
 }
+
+/* ---------- Новые слова по теме ---------- */
+
+export const TOPIC_WORDS = 5
+
+export type TopicWord = { word: string; translation: string }
+
+export const WORDS_SCHEMA = {
+  type: 'object',
+  properties: {
+    words: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { word: { type: 'string' }, translation: { type: 'string' } },
+        required: ['word', 'translation'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['words'],
+  additionalProperties: false,
+}
+
+// Подбор новых слов к теме урока: под уровень ученика и без слов, которые уже есть в словаре.
+export function buildWordsPrompt(p: Profile, topic: string, known: string[]): string {
+  const knownLine = known.length ? known.join(', ') : '(none yet)'
+  return `You choose new English vocabulary for a Russian-speaking learner (age ${p.age}, level ${p.level}).
+
+The conversation topic is: "${topic}" (it may be written in Russian).
+
+- Pick ${TOPIC_WORDS} useful everyday words or very short phrases (1-3 words) for this topic that a learner at the ${p.level} level would need in real life.
+- Prefer common, concrete words over rare ones. Match the ${p.level} level: not too easy, not too hard.
+- Never pick any word from the learner's dictionary: ${knownLine}
+- "word" is the English word or phrase in lower case (proper nouns keep capitals). "translation" is a short natural Russian translation.
+
+Respond with ONLY a JSON object matching this JSON Schema:
+${JSON.stringify(WORDS_SCHEMA)}`
+}
+
+export function parseWords(raw: string, known: string[]): TopicWord[] {
+  let list: unknown
+  try {
+    list = (JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) as { words?: unknown }).words
+  } catch {
+    return []
+  }
+  if (!Array.isArray(list)) return []
+  const seen = new Set(known.map((k) => k.trim().toLowerCase()))
+  const out: TopicWord[] = []
+  for (const item of list) {
+    if (out.length >= TOPIC_WORDS) break
+    const w = item as { word?: unknown; translation?: unknown }
+    if (!w || !isStr(w.word) || !isStr(w.translation)) continue
+    const word = w.word.trim()
+    const translation = w.translation.trim()
+    const key = word.toLowerCase()
+    if (!word || !translation || seen.has(key)) continue
+    seen.add(key)
+    out.push({ word, translation })
+  }
+  return out
+}

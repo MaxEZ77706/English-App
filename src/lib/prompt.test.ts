@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSystemPrompt, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
+import { buildSystemPrompt, buildWordsPrompt, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
 
 describe('buildSystemPrompt', () => {
   it('A1 asks for Russian explanations and includes age', () => {
@@ -112,5 +112,45 @@ describe('lessonStart', () => {
     const { lessonStart, LESSON_START } = await import('./prompt')
     expect(lessonStart()).toBe(LESSON_START)
     expect(lessonStart('Food and cafes')).toContain('chose the topic "Food and cafes"')
+  })
+})
+
+describe('topic words prompt', () => {
+  it('buildWordsPrompt includes level, topic and known words', () => {
+    const s = buildWordsPrompt({ age: 64, level: 'A2' }, 'Дача и огород', ['spade', 'garden'])
+    expect(s).toContain('A2')
+    expect(s).toContain('Дача и огород')
+    expect(s).toContain('spade, garden')
+    expect(s).toContain(String(TOPIC_WORDS))
+    expect(s).toContain(JSON.stringify(WORDS_SCHEMA))
+  })
+
+  it('parseWords drops known and duplicate words and caps at 5', () => {
+    const raw = JSON.stringify({
+      words: [
+        { word: 'Spade', translation: 'лопата' },
+        { word: 'seeds', translation: 'семена' },
+        { word: 'seeds ', translation: 'семена' },
+        { word: 'water', translation: 'поливать' },
+        { word: 'weed', translation: 'сорняк' },
+        { word: 'harvest', translation: 'урожай' },
+        { word: 'greenhouse', translation: 'теплица' },
+        { word: 'tomato', translation: 'помидор' },
+        { word: '', translation: 'пусто' },
+        { word: 'bad' },
+      ],
+    })
+    expect(parseWords(raw, ['spade'])).toEqual([
+      { word: 'seeds', translation: 'семена' },
+      { word: 'water', translation: 'поливать' },
+      { word: 'weed', translation: 'сорняк' },
+      { word: 'harvest', translation: 'урожай' },
+      { word: 'greenhouse', translation: 'теплица' },
+    ])
+  })
+
+  it('parseWords returns [] for broken JSON', () => {
+    expect(parseWords('not json', [])).toEqual([])
+    expect(parseWords('{"words": 5}', [])).toEqual([])
   })
 })
