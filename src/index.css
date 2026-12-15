@@ -306,6 +306,12 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .topic-form-btns .btn { flex: 1; }
 
 /* Dictionary */
+/* Разделы словаря по темам: ряд кнопок с прокруткой вбок. */
+.dict-sections { display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px 4px; scrollbar-width: none; }
+.dict-sections::-webkit-scrollbar { display: none; }
+.dict-sections button { flex: none; min-height: 44px; padding: 8px 16px; font: inherit; font-size: 17px; font-weight: 600; color: var(--text); background: var(--surface); border: 2px solid var(--line); border-radius: 22px; cursor: pointer; white-space: nowrap; }
+.dict-sections button[aria-pressed="true"] { color: #ffffff; background: var(--accent); border-color: var(--accent); }
+.ds-count { font-weight: 400; opacity: 0.75; }
 .word-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: 20px; overflow: hidden; }
 .word-row { display: flex; align-items: center; gap: 8px; padding: 12px 8px 12px 16px; }
 .word-row + .word-row { border-top: 1px solid var(--line); }

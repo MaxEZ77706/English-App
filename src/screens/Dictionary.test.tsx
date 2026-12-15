@@ -168,3 +168,59 @@ test('storage failure is surfaced, not thrown', () => {
   spy.mockRestore()
   expect(loadWords().length).toBe(before)
 })
+
+function seedTopicWords() {
+  localStorage.setItem('seeded', 'true')
+  const now = Date.now()
+  saveWords([
+    { id: 'a', word: 'tea', translation: 'чай', box: 1, due: now - 1 },
+    { id: 'b', word: 'bread', translation: 'хлеб', box: 1, due: now - 1, topic: 'Магазин' },
+    { id: 'c', word: 'milk', translation: 'молоко', box: 1, due: now + 86400000, topic: 'Магазин' },
+    { id: 'd', word: 'spade', translation: 'лопата', box: 1, due: now - 1, topic: 'Дача и огород' },
+  ])
+}
+const section = (el: HTMLElement, name: string) =>
+  [...el.querySelectorAll('.dict-sections button')].find((b) => b.textContent?.startsWith(name)) as HTMLElement
+const shownWords = (el: HTMLElement) => [...el.querySelectorAll('.word-en')].map((w) => w.textContent)
+
+test('sections list topics with counts, old words land in Общие', () => {
+  seedTopicWords()
+  const { el } = mount()
+  const names = [...el.querySelectorAll('.dict-sections button')].map((b) => b.textContent)
+  // Сначала «Все», затем темы по свежести слов, «Общие» — в конце.
+  expect(names).toEqual(['Все 4', 'Дача и огород 1', 'Магазин 2', 'Общие 1'])
+  expect(section(el, 'Все').getAttribute('aria-pressed')).toBe('true')
+  expect(shownWords(el)).toHaveLength(4)
+})
+
+test('choosing a section filters the list and the review count', () => {
+  seedTopicWords()
+  const { el } = mount()
+  expect(el.textContent).toContain('Повторить (3)')
+  click(section(el, 'Магазин'))
+  expect(section(el, 'Магазин').getAttribute('aria-pressed')).toBe('true')
+  expect(shownWords(el)).toEqual(['bread', 'milk'])
+  expect(el.textContent).toContain('Повторить (1)')
+  click(btn(el, 'Повторить'))
+  expect(el.textContent).toContain('Карточка 1 из 1')
+  expect(el.textContent).toContain('bread')
+  click(btn(el, 'Закончить'))
+  click(section(el, 'Общие'))
+  expect(shownWords(el)).toEqual(['tea'])
+})
+
+test('a word added inside a section gets that topic', () => {
+  seedTopicWords()
+  const { el } = mount()
+  click(section(el, 'Магазин'))
+  type(el.querySelector('input[aria-label="По-английски"]')!, 'cashier')
+  type(el.querySelector('input[aria-label="По-русски"]')!, 'кассир')
+  act(() => (el.querySelector('form.add-form') as HTMLFormElement).requestSubmit())
+  expect(loadWords().find((w) => w.word === 'cashier')?.topic).toBe('Магазин')
+  expect(shownWords(el)).toContain('cashier')
+  click(section(el, 'Все'))
+  type(el.querySelector('input[aria-label="По-английски"]')!, 'sun')
+  type(el.querySelector('input[aria-label="По-русски"]')!, 'солнце')
+  act(() => (el.querySelector('form.add-form') as HTMLFormElement).requestSubmit())
+  expect(loadWords().find((w) => w.word === 'sun')?.topic).toBeUndefined()
+})

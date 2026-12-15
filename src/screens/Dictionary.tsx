@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { LEVEL_WORDS } from '../data/words'
 import { readAloud } from '../lib/readAloud'
 import { speak } from '../lib/speech'
-import { addWordChecked, isSeeded, loadWords, markSeeded, saveWords, STORAGE_FULL } from '../lib/storage'
+import { addWordChecked, GENERAL_TOPIC, isSeeded, loadWords, markSeeded, saveWords, STORAGE_FULL, topicOf } from '../lib/storage'
 import { dueWords, review } from '../lib/srs'
 import type { Profile, Word } from '../lib/types'
 
@@ -52,6 +52,20 @@ function shuffle<T>(xs: T[]): T[] {
   return a
 }
 
+// Разделы словаря: темы по свежести последнего добавленного слова, «Общие» — в конце.
+function sectionsOf(words: Word[]): { name: string; count: number }[] {
+  const last = new Map<string, number>()
+  const count = new Map<string, number>()
+  words.forEach((w, i) => {
+    const t = topicOf(w)
+    last.set(t, i)
+    count.set(t, (count.get(t) ?? 0) + 1)
+  })
+  return [...last.keys()]
+    .sort((a, b) => (a === GENERAL_TOPIC ? 1 : b === GENERAL_TOPIC ? -1 : last.get(b)! - last.get(a)!))
+    .map((name) => ({ name, count: count.get(name)! }))
+}
+
 interface Session {
   queue: Word[]
   index: number
@@ -70,16 +84,21 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [session, setSession] = useState<Session | null>(null)
+  const [picked, setPicked] = useState<string | null>(null) // null — «Все»
 
   useEffect(() => {
     if (active) setWords(loadWords())
   }, [active])
 
-  const due = dueWords(words, Date.now())
+  const sections = sectionsOf(words)
+  // Если в выбранной теме не осталось слов, показываем всё.
+  const section = picked && sections.some((x) => x.name === picked) ? picked : null
+  const inSection = section ? words.filter((w) => topicOf(w) === section) : words
+  const due = dueWords(inSection, Date.now())
   const q = query.trim().toLowerCase()
   const shown = q
-    ? words.filter((w) => w.word.toLowerCase().includes(q) || w.translation.toLowerCase().includes(q))
-    : words
+    ? inSection.filter((w) => w.word.toLowerCase().includes(q) || w.translation.toLowerCase().includes(q))
+    : inSection
 
   function submitWord(e: React.FormEvent) {
     e.preventDefault()
@@ -93,7 +112,7 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
       return
     }
     setFormError(null)
-    const r = addWordChecked(en, ru.trim())
+    const r = addWordChecked(en, ru.trim(), undefined, section && section !== GENERAL_TOPIC ? section : undefined)
     if (!r.ok) {
       setSaveError(STORAGE_FULL)
       return
@@ -235,6 +254,19 @@ export default function Dictionary({ profile, active, code }: { profile: Profile
         </button>
         {due.length === 0 && <p className="hint dict-done">На сегодня всё повторено</p>}
       </div>
+
+      {sections.length > 0 && (
+        <div className="dict-sections" role="group" aria-label="Темы">
+          <button type="button" aria-pressed={section === null} onClick={() => setPicked(null)}>
+            Все <span className="ds-count">{words.length}</span>
+          </button>
+          {sections.map((x) => (
+            <button key={x.name} type="button" aria-pressed={section === x.name} onClick={() => setPicked(x.name)}>
+              {x.name} <span className="ds-count">{x.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       <input
         type="text"
