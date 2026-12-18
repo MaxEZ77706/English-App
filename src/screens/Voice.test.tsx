@@ -542,3 +542,17 @@ test('a new lesson starts with a clean conversation, and lesson words get their 
   const saved = JSON.parse(localStorage.getItem('words')!) as { topic?: string }[]
   expect(saved[0].topic).toBe('Урок 6 · В кафе')
 })
+
+test('Anna\'s mood tag changes her face and is never shown or spoken', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['[happy] Wonderful! ', 'Say it again.']]
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  expect(el.querySelector('.face')!.getAttribute('data-mood')).toBe('happy')
+  expect(el.textContent).not.toContain('[happy]')
+  expect(f.said).toEqual(['Wonderful!', 'Say it again.'])
+  expect(f.said.join(' ')).not.toContain('[')
+})

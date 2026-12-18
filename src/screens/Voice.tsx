@@ -4,7 +4,7 @@ import type { Topic } from '../data/topics'
 import { addPractice } from '../lib/activity'
 import { wordDiff } from '../lib/diff'
 import { fetchTopicWords } from '../lib/api'
-import { LESSON_MINUTES, SILENCE_SECONDS, cleanDone, lessonPlan, lessonResume, lessonStart, type Correction, type TopicWord } from '../lib/prompt'
+import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, type Mood, type Correction, type TopicWord } from '../lib/prompt'
 import { lessonTopicName, type Lesson } from '../data/lessons'
 import { reviewWords, saveResult, starsFor } from '../lib/lessons'
 import { addTopicWords, loadWords } from '../lib/storage'
@@ -34,6 +34,7 @@ const SILENCE_MS = SILENCE_SECONDS * 1000
 const SESSION_MS = LESSON_MINUTES * 60_000
 const AFTER_SPEECH_MS = 300
 const MIN_LESSON_SECONDS = 5 * 60 // урок без метки засчитывается, только если шёл хотя бы столько
+const MOOD_MS = 4000
 const STUCK_MS = 45_000 // учитель «думает» или «говорит» дольше — что-то зависло
 const FATAL = new Set(['limit', 'voice_off'])
 const LONG_LESSON = 'Урок длился 30 минут — отличная работа! Сделайте перерыв и начните снова, когда захотите.'
@@ -174,6 +175,16 @@ export default function Voice({
   const wakeRef = useRef<{ release(): Promise<void> } | null>(null)
   const endRef = useRef<HTMLDivElement>(null)
   const faceRef = useRef<SVGSVGElement>(null)
+  const moodTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // Выражение лица Анны держится несколько секунд, потом лицо снова спокойное.
+  function showMood(mood: Mood | null) {
+    clearTimeout(moodTimer.current)
+    const face = faceRef.current
+    if (!face) return
+    if (!mood) return face.removeAttribute('data-mood')
+    face.setAttribute('data-mood', mood)
+    moodTimer.current = setTimeout(() => faceRef.current?.removeAttribute('data-mood'), MOOD_MS)
+  }
 
   function translate(id: number, text: string) {
     if (!deps.translate || trAsked.current.has(id) || !hasEnglish(text)) return
@@ -374,8 +385,9 @@ export default function Voice({
           if (turn !== turnRef.current) return
           raw += chunk
           // Метку окончания урока не показываем и не озвучиваем.
-          const { text, score } = cleanDone(raw)
+          const { text, score, mood } = cleanReply(raw)
           if (score !== null) doneRef.current = score
+          if (mood) showMood(mood)
           shown = text
           spoken = Math.min(spoken, text.length)
           patch(botItem.id, { text: shown })
@@ -396,7 +408,7 @@ export default function Voice({
     if (turn !== turnRef.current) return
     abortRef.current = null
     streamingRef.current = null
-    const end = cleanDone(raw, true)
+    const end = cleanReply(raw, true)
     if (end.score !== null) doneRef.current = end.score
     if (end.text !== shown) {
       shown = end.text

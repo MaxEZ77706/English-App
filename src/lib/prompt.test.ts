@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSystemPrompt, buildWordsPrompt, chatStart, cleanDone, lessonPlan, lessonStart, LESSON_START, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
+import { buildSystemPrompt, buildWordsPrompt, chatStart, cleanDone, cleanReply, lessonPlan, lessonStart, LESSON_START, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
 
 describe('buildSystemPrompt', () => {
   it('A1 asks for Russian explanations and includes age', () => {
@@ -245,5 +245,23 @@ describe('cleanDone tolerance (review fixes)', () => {
   })
   it('drops an echoed example mark without a number', () => {
     expect(cleanDone('Bye. [[done N]]', true).text).toBe('Bye.')
+  })
+})
+
+describe('mood tags', () => {
+  it('voice prompt explains the mood tags', () => {
+    const t = buildVoicePrompt({ age: 60, level: 'A2' })
+    expect(t).toContain('[happy]')
+    expect(t).toContain('[surprised]')
+  })
+  it('cleanReply strips mood tags, reads the last mood and keeps the done mark logic', () => {
+    expect(cleanReply('[happy] Great job! [[done 3]]', true)).toEqual({ text: 'Great job!', score: 3, mood: 'happy' })
+    expect(cleanReply('[Surprised] Oh, not quite.')).toEqual({ text: 'Oh, not quite.', score: null, mood: 'surprised' })
+    expect(cleanReply('Hello there.')).toEqual({ text: 'Hello there.', score: null, mood: null })
+  })
+  it('hides an unfinished tag while streaming', () => {
+    expect(cleanReply('[hap').text).toBe('')
+    expect(cleanReply('Well. [surp').text).toBe('Well. ')
+    expect(cleanReply('Look [x] here').text).toBe('Look [x] here')
   })
 })

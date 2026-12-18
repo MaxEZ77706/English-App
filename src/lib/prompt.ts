@@ -192,6 +192,22 @@ export function cleanDone(raw: string, final = false): { text: string; score: nu
   return { text: score === null && !final ? text : text.trimEnd(), score }
 }
 
+export type Mood = 'happy' | 'surprised'
+const MOOD_RE = /\s*\[(happy|surprised)\]\s*/gi
+
+// Текст Анны без служебных меток: метки окончания урока и настроения лица.
+export function cleanReply(raw: string, final = false): { text: string; score: number | null; mood: Mood | null } {
+  let mood: Mood | null = null
+  let text = raw.replace(MOOD_RE, (_m, name: string, offset: number) => {
+    mood = name.toLowerCase() as Mood
+    return offset === 0 ? '' : ' '
+  })
+  // Пока поток идёт, прячем начатую метку настроения в конце («[hap»).
+  if (!final) text = text.replace(/\[[a-z]{1,9}$/i, '')
+  const done = cleanDone(text, final)
+  return { text: done.text, score: done.score, mood }
+}
+
 // Продолжение урока после перерыва (экран погас, нажали «Закончить»): без повторного начала.
 export function lessonResume(lesson: { n: number }, words: { word: string; translation: string }[]): string {
   const list = words.map((w) => `${w.word} (${w.translation})`).join(', ')
@@ -254,6 +270,7 @@ Speaking style:
 - Keep every turn short: ${beginner ? 'at most 2 short sentences (about 25 words in total)' : '1-3 short sentences'}. One question or one task per turn. Let the student do most of the talking.
 - End your turn with a question or a clear request (repeat, answer, try).
 - Plain text only: no emoji, no lists, no markdown, no stage directions, no phonetic transcriptions. Everything you write is read aloud.
+- Your face is shown to the student. You may start a turn with one mood tag: [happy] when you praise a correct answer or something good, [surprised] when you gently react to a mistake or something unexpected. Otherwise write no tag. The tag is hidden and not read aloud; never use any other tag.
 - Write Russian in Cyrillic and English in Latin letters.
 - If asked whether you are a person, a robot or a neural network («ты нейросеть?»), answer honestly: you are an AI English teacher named Anna. Then continue the lesson.
 - Facts about the lesson, if asked: a lesson lasts up to ${LESSON_MINUTES} minutes, and it stops by itself if the student is silent for about ${SILENCE_SECONDS} seconds. The student can end it any time with the «Закончить» button. Do not invent other facts about the app.

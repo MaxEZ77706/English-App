@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 
 // Рисованная Анна. Губы открываются по CSS-переменной --mouth (0..1), её выставляет экран урока.
+// Настроение задаётся атрибутом data-mood на svg: happy (радость) или surprised (удивление).
 const Face = forwardRef<SVGSVGElement>(function Face(_, ref) {
   return (
     <svg ref={ref} className="face" viewBox="13 17 74 74" aria-hidden="true" focusable="false">
@@ -14,9 +15,11 @@ const Face = forwardRef<SVGSVGElement>(function Face(_, ref) {
         <ellipse className="skin" cx="69" cy="54" rx="3" ry="4.5" />
         <path className="hair" d="M30 50c-1-15 9-23 20-23s21 8 20 23c-5-9-13-13-21-13-8 0-14 5-19 13z" />
         <path className="brow" d="M38 43.5q5-3 9 0M53 43.5q4-3 9 0" />
-        <g className="eyes">
-          <ellipse cx="43" cy="51" rx="2.1" ry="2.5" />
-          <ellipse cx="57" cy="51" rx="2.1" ry="2.5" />
+        <g className="eyes-mood">
+          <g className="eyes">
+            <ellipse cx="43" cy="51" rx="2.1" ry="2.5" />
+            <ellipse cx="57" cy="51" rx="2.1" ry="2.5" />
+          </g>
         </g>
         <g className="glasses">
           <circle cx="43" cy="51" r="6" />
@@ -26,6 +29,8 @@ const Face = forwardRef<SVGSVGElement>(function Face(_, ref) {
         <circle className="cheek" cx="37" cy="60" r="3.2" />
         <circle className="cheek" cx="63" cy="60" r="3.2" />
         <path className="smile" d="M44.5 63.5q5.5 4 11 0" />
+        <path className="smile-big" d="M43 62.5q7 7 14 0z" />
+        <ellipse className="smile-o" cx="50" cy="64.5" rx="2" ry="2.4" />
         <ellipse className="mouth" cx="50" cy="64.5" rx="5.6" ry="3" />
       </g>
     </svg>

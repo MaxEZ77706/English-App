@@ -242,6 +242,20 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .face .smile { fill: none; stroke: #a5473f; stroke-width: 1.6; stroke-linecap: round; opacity: calc(1 - var(--mouth) * 4); }
 .face .mouth { fill: #8e3434; transform-box: fill-box; transform-origin: 50% 30%; transform: scale(calc(0.7 + var(--mouth) * 0.3), var(--mouth)); }
 .face .head { transform-box: fill-box; transform-origin: 50% 90%; }
+/* Настроение Анны: радость и удивление, плавно и ненадолго. */
+.face .brow, .face .eyes-mood { transform-box: fill-box; transform-origin: center; transition: transform 0.3s ease; }
+.face .cheek, .face .smile-big, .face .smile-o { transition: opacity 0.3s ease; }
+.face .smile-big { fill: #8e3434; stroke: #a5473f; stroke-width: 1; stroke-linejoin: round; opacity: 0; }
+.face .smile-o { fill: #8e3434; opacity: 0; }
+.face[data-mood='happy'] .brow { transform: translateY(-1px); }
+.face[data-mood='happy'] .eyes-mood { transform: scaleY(0.7); }
+.face[data-mood='happy'] .cheek { opacity: 0.8; }
+.face[data-mood='happy'] .smile { opacity: 0; }
+.face[data-mood='happy'] .smile-big { opacity: calc(1 - var(--mouth) * 4); }
+.face[data-mood='surprised'] .brow { transform: translateY(-3px); }
+.face[data-mood='surprised'] .eyes-mood { transform: scale(1.2); }
+.face[data-mood='surprised'] .smile { opacity: 0; }
+.face[data-mood='surprised'] .smile-o { opacity: calc(1 - var(--mouth) * 4); }
 .orb[data-phase='listening'] .face .head { animation: nod 3.2s ease-in-out infinite; }
 .orb[data-phase='thinking'] .face .eyes, .orb[data-phase='connecting'] .face .eyes { animation: none; transform: translate(1.5px, -1.5px); }
 @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
@@ -278,7 +292,7 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 
 @media (prefers-reduced-motion: reduce) {
   .orb .orb-ring, .face .eyes, .face .head, .ctl.main.live, .board-word { animation: none !important; }
-  .orb { transition: none; }
+  .orb, .face .brow, .face .eyes-mood, .face .cheek, .face .smile-big, .face .smile-o { transition: none; }
 }
 
 /* Home */
