@@ -387,7 +387,12 @@ The conversation topic is: "${topic}" (it may be written in Russian).
 - Never pick any word from the learner's dictionary: ${knownLine}
 - "word" is the English word or phrase in lower case (proper nouns keep capitals). "translation" is a short natural Russian translation.
 - "emoji" is one emoji that pictures the word, or "" if no emoji fits.
-- "photo_query" is a short concrete English search phrase (1-4 plain words) for a stock photo that clearly shows the word, e.g. "loaf of bread" for "bread". Use "" when a photo cannot show the word (greetings, questions, abstract words).
+- "photo_query" is a short concrete English search phrase (2-4 plain words) for a stock photo where the word is the main thing in the picture. Describe what the photo shows, not the word itself:
+  - objects: the object on its own, e.g. "loaf of bread" for "bread", "wicker basket" for "basket";
+  - people and jobs: the person at work in their usual place, e.g. "cashier at supermarket checkout", "doctor with stethoscope";
+  - words with several meanings: the meaning taught, as a clear scene, e.g. "coins in hand" for "change" (money back), "price tag" for "price";
+  - places: the place itself, e.g. "supermarket aisle".
+  Use "" when a photo cannot show the word (greetings, questions, abstract words).
 
 Respond with ONLY a JSON object matching this JSON Schema:
 ${JSON.stringify(WORDS_SCHEMA)}`

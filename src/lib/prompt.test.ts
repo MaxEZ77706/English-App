@@ -321,7 +321,11 @@ describe('warm-up with words due for review', () => {
 describe('photo search queries', () => {
   it('the model is asked for a photo search query', () => {
     expect(JSON.stringify(WORDS_SCHEMA)).toContain('photo_query')
-    expect(buildWordsPrompt({ age: 64, level: 'A2' }, 'Магазин', [])).toContain('photo_query')
+    const p = buildWordsPrompt({ age: 64, level: 'A2' }, 'Магазин', [])
+    expect(p).toContain('photo_query')
+    // Для людей и профессий — человек за делом в своём месте; для многозначных слов — однозначная сцена.
+    expect(p).toContain('cashier at supermarket checkout')
+    expect(p).toContain('coins in hand')
   })
   it('parseWords keeps a plain English query and drops junk', () => {
     const raw = JSON.stringify({

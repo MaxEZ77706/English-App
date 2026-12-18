@@ -34,4 +34,23 @@ describe('Pixabay photo finder', () => {
     expect(await createPhotoFinder('KEY', vi.fn(async () => hit('https://evil.example/p.jpg')))('x')).toBeNull()
     expect(await createPhotoFinder('KEY', vi.fn(async () => { throw new Error('offline') }))('x')).toBeNull()
   })
+  it('picks the photo whose tags match the search best, not just the first one', async () => {
+    const hits = [
+      { previewURL: 'https://cdn.pixabay.com/photo/carts_150.jpg', tags: 'shopping carts, supermarket, shop' },
+      { previewURL: 'https://cdn.pixabay.com/photo/cashier_150.jpg', tags: 'cashier, checkout, supermarket' },
+      { previewURL: 'https://cdn.pixabay.com/photo/other_150.jpg', tags: 'woman, smile' },
+    ]
+    const f = vi.fn(async () => ok({ hits }))
+    expect(await createPhotoFinder('KEY', f)('cashier at supermarket checkout')).toBe('https://cdn.pixabay.com/photo/cashier_150.jpg')
+    const url = new URL((f.mock.calls[0] as unknown as [string])[0])
+    expect(Number(url.searchParams.get('per_page'))).toBeGreaterThanOrEqual(10)
+  })
+  it('keeps the first photo when no tags match better, and skips foreign pictures', async () => {
+    const hits = [
+      { previewURL: 'https://evil.example/x.jpg', tags: 'bread, loaf' },
+      { previewURL: 'https://cdn.pixabay.com/photo/first_150.jpg', tags: 'food' },
+      { previewURL: 'https://cdn.pixabay.com/photo/second_150.jpg', tags: 'kitchen' },
+    ]
+    expect(await createPhotoFinder('KEY', vi.fn(async () => ok({ hits })))('loaf of bread')).toBe('https://cdn.pixabay.com/photo/first_150.jpg')
+  })
 })
