@@ -174,13 +174,14 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
     setWords(loadWords())
     setMistakes(loadMistakes())
   }, [active])
-  const dueM = dueMistakes(mistakes, Date.now())
 
   const sections = sectionsOf(words)
   // Если в выбранной теме не осталось слов, показываем всё.
   const section = picked && sections.some((x) => x.name === picked) ? picked : null
   const inSection = section ? words.filter((w) => topicOf(w) === section) : words
-  const due = dueWords(inSection, Date.now())
+  const nowMs = Date.now()
+  const due = dueWords(inSection, nowMs)
+  const dueM = dueMistakes(mistakes, nowMs)
   const q = query.trim().toLowerCase()
   const shown = q
     ? inSection.filter((w) => w.word.toLowerCase().includes(q) || w.translation.toLowerCase().includes(q))
