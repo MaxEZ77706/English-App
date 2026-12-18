@@ -5,6 +5,9 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { loadTopics } from '../lib/storage'
 import Home from './Home'
 
+const readAloud = vi.hoisted(() => vi.fn())
+vi.mock('../lib/readAloud', () => ({ readAloud }))
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 function mount() {
@@ -95,4 +98,24 @@ test('when every lesson is passed it says so', () => {
   act(() => createRoot(el).render(<Home active onTalk={vi.fn()} />))
   expect(el.textContent).toContain('Все уроки пройдены')
   expect(el.textContent).toContain('Пройдено 20 из 20')
+})
+
+test('the word of the day shows the word with its photo and translation, and «Прослушать» reads it aloud', () => {
+  localStorage.setItem(
+    'words',
+    JSON.stringify([{ id: '1', word: 'bread', translation: 'хлеб', box: 2, due: 0, photo: 'https://cdn.pixabay.com/photo/bread_150.jpg' }]),
+  )
+  const { el } = mount()
+  const card = el.querySelector('.word-day')!
+  expect(card.textContent).toContain('Слово дня')
+  expect(card.textContent).toContain('bread')
+  expect(card.textContent).toContain('хлеб')
+  expect(card.querySelector('img')?.getAttribute('src')).toBe('https://cdn.pixabay.com/photo/bread_150.jpg')
+  act(() => btn(el, 'Прослушать').click())
+  expect(readAloud).toHaveBeenCalledWith('bread')
+})
+
+test('no word of the day while the dictionary is empty', () => {
+  const { el } = mount()
+  expect(el.querySelector('.word-day')).toBeNull()
 })

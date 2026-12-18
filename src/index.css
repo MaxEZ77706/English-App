@@ -319,6 +319,15 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .home { display: flex; flex-direction: column; gap: 16px; padding: 28px 20px 32px; }
 .home-title { margin: 0; }
 .streak-card { display: flex; flex-direction: column; gap: 14px; padding: 20px; background: var(--surface); border-radius: 24px; }
+.word-day { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 20px; background: var(--surface); border-radius: 24px; }
+.word-day-label { font-size: 17px; font-weight: 600; color: var(--muted); }
+.word-day-body { display: flex; align-items: center; gap: 16px; }
+.word-day .board-photo { width: 72px; height: 72px; border-radius: 12px; }
+.word-day .board-emoji { width: 72px; font-size: 48px; }
+.word-day-text { display: flex; flex-direction: column; gap: 2px; }
+.word-day-word { font-size: 28px; line-height: 34px; font-weight: 700; color: var(--text); }
+.word-day-tr { font-size: 19px; line-height: 25px; color: var(--muted); }
+.word-day .slow-btn { margin-top: 4px; }
 .streak-head { display: flex; flex-direction: column; }
 .streak-label { font-size: 17px; line-height: 22px; color: var(--muted); }
 .streak-num { font-size: 26px; line-height: 32px; font-weight: 700; }

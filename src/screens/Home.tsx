@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Picture } from '../components/Board'
 import Face from '../components/Face'
 import Icon from '../components/Icon'
 import { TOPICS, type Topic } from '../data/topics'
 import { DAILY_GOAL_MIN, lastWeek, loadActivity, minutesOn, streak } from '../lib/activity'
-import { addTopic, loadTopics, removeTopic } from '../lib/storage'
+import { readAloud } from '../lib/readAloud'
+import { addTopic, loadTopics, loadWords, removeTopic } from '../lib/storage'
+import { wordOfDay } from '../lib/wordOfDay'
 import { MAX_TOPIC_CHARS } from '../data/topics'
 import { LESSONS, SECTIONS, type Lesson } from '../data/lessons'
 import { isOpen, loadProgress, nextLesson, passedCount } from '../lib/lessons'
@@ -37,13 +40,16 @@ export default function Home({
   const [activity, setActivity] = useState(loadActivity)
   const [progress, setProgress] = useState(loadProgress)
   const [now, setNow] = useState(() => new Date())
+  const [words, setWords] = useState(loadWords)
 
   useEffect(() => {
     if (!active) return
     setActivity(loadActivity())
     setProgress(loadProgress())
+    setWords(loadWords())
     setNow(new Date())
   }, [active])
+  const wd = wordOfDay(words, now)
 
   const [showAll, setShowAll] = useState(false)
   const [locked, setLocked] = useState<string | null>(null) // id закрытого урока, под которым показываем подсказку
@@ -133,6 +139,25 @@ export default function Home({
           </div>
         </div>
       </section>
+
+      {wd && (
+        <section className="word-day" aria-label="Слово дня">
+          <span className="word-day-label">Слово дня</span>
+          <div className="word-day-body">
+            {(wd.photo || wd.emoji) && <Picture key={wd.id} word={wd} />}
+            <div className="word-day-text">
+              <span className="word-day-word" lang="en">
+                {wd.word}
+              </span>
+              <span className="word-day-tr">{wd.translation}</span>
+            </div>
+          </div>
+          <button type="button" className="slow-btn" onClick={() => readAloud(wd.word)}>
+            <Icon name="speaker" size={20} />
+            Прослушать
+          </button>
+        </section>
+      )}
 
       <section className="lessons" aria-labelledby="lessons-h">
         <div className="lessons-head">

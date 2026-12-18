@@ -89,6 +89,20 @@ describe('custom topics', () => {
 describe('topic words', () => {
   beforeEach(() => localStorage.clear())
 
+  it('addTopicWords keeps the emoji and a stock photo for the word of the day, never a foreign picture', () => {
+    addTopicWords(
+      [
+        { word: 'bread', translation: 'хлеб', emoji: '🍞', photo: 'https://cdn.pixabay.com/photo/bread_150.jpg' },
+        { word: 'milk', translation: 'молоко', emoji: '🥛', photo: 'https://evil.example/x.jpg' },
+      ],
+      'Магазин',
+    )
+    const [bread, milk] = loadWords()
+    expect(bread).toMatchObject({ emoji: '🍞', photo: 'https://cdn.pixabay.com/photo/bread_150.jpg' })
+    expect(milk.emoji).toBe('🥛')
+    expect(milk.photo).toBeUndefined()
+  })
+
   it('addTopicWords saves new words under the topic and skips known ones', () => {
     addWord('tea', 'чай')
     const r = addTopicWords(

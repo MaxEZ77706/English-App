@@ -12,6 +12,8 @@ export interface Word {
   box: number
   due: number // ms timestamp
   topic?: string // русское название темы; без темы — «Общие»
+  emoji?: string // картинка слова для «Слова дня»
+  photo?: string // фото с Pixabay для «Слова дня»
 }
 
 export interface ChatMsg {

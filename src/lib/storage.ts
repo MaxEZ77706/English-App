@@ -1,4 +1,5 @@
 import { MAX_CUSTOM_TOPICS, makeTopic, TOPICS, type Topic } from '../data/topics'
+import { isStockPhoto } from './prompt'
 import type { ChatMsg, Profile, Word } from './types'
 
 const K = { profile: 'profile', words: 'words', chat: 'chat', seeded: 'seeded', topics: 'topics' }
@@ -61,18 +62,21 @@ export const topicOf = (w: Word): string => w.topic || GENERAL_TOPIC
 
 // Слова, подобранные ИИ к теме: сохраняет только новые, сразу готовые к повторению.
 export function addTopicWords(
-  words: { word: string; translation: string }[],
+  words: { word: string; translation: string; emoji?: string; photo?: string }[],
   topic: string,
 ): { added: Word[]; ok: boolean } {
   const ws = loadWords()
   const have = new Set(ws.map((w) => w.word.trim().toLowerCase()))
   const now = Date.now()
   const added: Word[] = []
-  for (const { word, translation } of words) {
+  for (const { word, translation, emoji, photo } of words) {
     const key = word.trim().toLowerCase()
     if (!key || have.has(key)) continue
     have.add(key)
-    added.push({ id: crypto.randomUUID(), word: word.trim(), translation: translation.trim(), box: 1, due: now, topic })
+    const w: Word = { id: crypto.randomUUID(), word: word.trim(), translation: translation.trim(), box: 1, due: now, topic }
+    if (typeof emoji === 'string' && emoji.length <= 8) w.emoji = emoji
+    if (isStockPhoto(photo)) w.photo = photo
+    added.push(w)
   }
   if (added.length === 0) return { added, ok: true }
   return { added, ok: saveWords([...ws, ...added]) }

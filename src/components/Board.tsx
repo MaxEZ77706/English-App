@@ -3,7 +3,7 @@ import type { TopicWord } from '../lib/prompt'
 import Icon from './Icon'
 
 // Фото слова, а если его нет или оно не загрузилось — эмодзи.
-function Picture({ word }: { word: TopicWord }) {
+export function Picture({ word }: { word: TopicWord }) {
   const [broken, setBroken] = useState(false)
   if (word.photo && !broken) {
     return <img className="board-photo" src={word.photo} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
