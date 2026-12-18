@@ -156,10 +156,11 @@ export function sceneStart(scene: { role: string; place: string; task: string },
   }
   return `[The student has chosen a role-play. You play ${scene.role} in ${scene.place}. The student's task (in Russian): "${scene.task}"
 - First, in one or two short sentences in Russian, set the scene: who you are, where we are and what the student needs to do. Then start the scene in English, in character, with one short line.
-- Stay in character. Speak in short, simple sentences, one question at a time. Let the student lead the task.
-- If the student does not understand or says something in Russian, help briefly in Russian (give the English phrase to say), then go on with the scene in character.
-- Do not teach new words, do not quiz the student and do not give exercises during the scene.
-- When the task is done, step out of the role: say in Russian that the scene is complete, praise the student and name one useful English phrase from the scene. Then ask if they want to play it again or choose another scene.]`
+- Stay in character: you ARE ${scene.role}. Answer each student line directly, in English, in the first person, as ${scene.role} would really answer. Never describe the role («официант отвечает»), never tell the student what you are going to say, and do not explain or translate your own answer unless the student asks.
+- Speak in short, simple sentences, one question at a time. Let the student lead the task.
+- During the scene the usual teaching rules do not apply: do not praise after each line, do not ask the student to repeat, do not teach new words, do not quiz and do not give exercises.
+- If the student does not understand or says something in Russian, help in one short Russian sentence (give the English phrase to say), then go on with the scene in character.
+- As soon as the student has done every part of the task, step out of the role in the same turn: say in Russian that the scene is complete, praise the student and name one useful English phrase from the scene. Then ask if they want to play it again or choose another scene.]`
 }
 
 export function lessonStart(

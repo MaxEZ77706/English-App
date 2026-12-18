@@ -369,9 +369,10 @@ describe('role-play scenes', () => {
     const t = sceneStart(scene)
     expect(t).toContain('You play a friendly waiter in a small café')
     expect(t).toContain('Закажите кофе и попросите счёт.')
-    expect(t).toContain('Stay in character')
-    expect(t).toContain('When the task is done, step out of the role')
-    expect(t).toContain('Do not teach new words')
+    expect(t).toContain('Stay in character: you ARE a friendly waiter')
+    expect(t).toContain('Never describe the role')
+    expect(t).toContain('the usual teaching rules do not apply')
+    expect(t).toContain('step out of the role in the same turn')
   })
   it('continuing a scene picks it up in character', () => {
     expect(sceneStart(scene, true)).toContain('Continue the scene where you left off')
