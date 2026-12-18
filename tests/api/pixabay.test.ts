@@ -1,0 +1,37 @@
+// @vitest-environment node
+import { describe, it, expect, vi } from 'vitest'
+import { createPhotoFinder } from '../../api/_lib/pixabay'
+
+const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
+const hit = (url: string) => ok({ hits: [{ previewURL: url }] })
+
+describe('Pixabay photo finder', () => {
+  it('asks Pixabay for a safe photo and returns its small picture', async () => {
+    const f = vi.fn(async () => hit('https://cdn.pixabay.com/photo/2020/01/01/bread_150.jpg'))
+    const find = createPhotoFinder('KEY', f)
+    expect(await find('loaf of bread')).toBe('https://cdn.pixabay.com/photo/2020/01/01/bread_150.jpg')
+    const url = new URL((f.mock.calls[0] as unknown as [string])[0])
+    expect(url.origin + url.pathname).toBe('https://pixabay.com/api/')
+    expect(url.searchParams.get('key')).toBe('KEY')
+    expect(url.searchParams.get('q')).toBe('loaf of bread')
+    expect(url.searchParams.get('image_type')).toBe('photo')
+    expect(url.searchParams.get('safesearch')).toBe('true')
+  })
+  it('remembers each search for a day, as Pixabay asks', async () => {
+    let now = 0
+    const f = vi.fn(async () => hit('https://cdn.pixabay.com/photo/a_150.jpg'))
+    const find = createPhotoFinder('KEY', f, () => now)
+    await find('cheese')
+    await find('Cheese ')
+    expect(f).toHaveBeenCalledTimes(1)
+    now = 24 * 3600_000 + 1
+    await find('cheese')
+    expect(f).toHaveBeenCalledTimes(2)
+  })
+  it('gives nothing for no results, an error or a picture from another site', async () => {
+    expect(await createPhotoFinder('KEY', vi.fn(async () => ok({ hits: [] })))('x')).toBeNull()
+    expect(await createPhotoFinder('KEY', vi.fn(async () => new Response('', { status: 429 })))('x')).toBeNull()
+    expect(await createPhotoFinder('KEY', vi.fn(async () => hit('https://evil.example/p.jpg')))('x')).toBeNull()
+    expect(await createPhotoFinder('KEY', vi.fn(async () => { throw new Error('offline') }))('x')).toBeNull()
+  })
+})

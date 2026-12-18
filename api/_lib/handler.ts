@@ -10,7 +10,7 @@ export type BaseDeps = {
 
 export type Deps = BaseDeps & {
   callModel: (system: string, msgs: ChatMsg[]) => Promise<string>
-  // Фото к словам (Pexels); нет ключа — нет и фото.
+  // Фото к словам (Pixabay); нет ключа — нет и фото.
   findPhoto?: (query: string) => Promise<string | null>
 }
 

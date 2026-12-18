@@ -1,4 +1,4 @@
-import { isPexelsPhoto, parseReply, type ParsedReply, type TopicWord } from './prompt'
+import { isStockPhoto, parseReply, type ParsedReply, type TopicWord } from './prompt'
 import type { ChatMsg, Profile } from './types'
 
 export type ChatError = 'limit' | 'network' | 'too_long' | 'server'
@@ -60,13 +60,13 @@ export async function fetchTopicWords(
     if (!res.ok) return []
     const data = (await res.json()) as { words?: unknown }
     if (!Array.isArray(data.words)) return []
-    // Берём только нужные поля: слово, перевод, эмодзи и фото с Pexels.
+    // Берём только нужные поля: слово, перевод, эмодзи и фото с Pixabay.
     const out: TopicWord[] = []
     for (const w of data.words as Record<string, unknown>[]) {
       if (!w || typeof w.word !== 'string' || typeof w.translation !== 'string' || !w.word.trim() || !w.translation.trim()) continue
       const tw: TopicWord = { word: w.word, translation: w.translation }
       if (typeof w.emoji === 'string' && w.emoji) tw.emoji = w.emoji
-      if (isPexelsPhoto(w.photo)) tw.photo = w.photo
+      if (isStockPhoto(w.photo)) tw.photo = w.photo
       out.push(tw)
     }
     return out

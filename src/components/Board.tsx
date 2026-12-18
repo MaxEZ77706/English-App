@@ -61,11 +61,11 @@ export default function Board({
         ))}
       </ul>
       {shown.some((w) => w.photo) && (
-        // Условие Pexels: рядом с их фото — ссылка на Pexels.
+        // Просьба Pixabay: показывать, откуда фото.
         <p className="board-credit">
           Фото:{' '}
-          <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">
-            Pexels
+          <a href="https://pixabay.com" target="_blank" rel="noopener noreferrer">
+            Pixabay
           </a>
         </p>
       )}

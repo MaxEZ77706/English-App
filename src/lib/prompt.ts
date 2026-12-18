@@ -313,12 +313,12 @@ export function parseCheck(raw: string): Correction | null {
 
 export const TOPIC_WORDS = 10
 
-// photo — адрес фото с Pexels (его добавляет сервер); photoQuery — что искать, только между ИИ и сервером.
+// photo — адрес фото с Pixabay (его добавляет сервер); photoQuery — что искать, только между ИИ и сервером.
 export type TopicWord = { word: string; translation: string; emoji?: string; photo?: string; photoQuery?: string }
 
-// Фото к словам берём только с Pexels: чужой адрес на экран не попадёт.
-export const isPexelsPhoto = (u: unknown): u is string =>
-  typeof u === 'string' && u.length <= 300 && u.startsWith('https://images.pexels.com/')
+// Фото к словам берём только с Pixabay: чужой адрес на экран не попадёт.
+export const isStockPhoto = (u: unknown): u is string =>
+  typeof u === 'string' && u.length <= 300 && u.startsWith('https://cdn.pixabay.com/')
 
 export const WORDS_SCHEMA = {
   type: 'object',

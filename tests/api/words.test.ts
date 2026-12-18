@@ -58,12 +58,12 @@ describe('photos for words', () => {
   })
 
   it('adds a stock photo to words that can be shown, keeps the emoji, never leaks the search query', async () => {
-    const findPhoto = vi.fn(async (q: string) => (q === 'loaf of bread' ? 'https://images.pexels.com/photos/1/bread.jpeg' : null))
+    const findPhoto = vi.fn(async (q: string) => (q === 'loaf of bread' ? 'https://cdn.pixabay.com/photo/1/bread_150.jpg' : null))
     const d = deps({ callModel: vi.fn(async () => withQueries), findPhoto })
     const r = await handleWords({ body: { profile, topic: 'Магазин', known: [] } }, d)
     expect(r.json).toEqual({
       words: [
-        { word: 'bread', translation: 'хлеб', emoji: '🍞', photo: 'https://images.pexels.com/photos/1/bread.jpeg' },
+        { word: 'bread', translation: 'хлеб', emoji: '🍞', photo: 'https://cdn.pixabay.com/photo/1/bread_150.jpg' },
         { word: 'how much?', translation: 'сколько стоит?', emoji: '💬' },
         { word: 'receipt', translation: 'чек', emoji: '🧾' },
       ],
@@ -72,7 +72,7 @@ describe('photos for words', () => {
   })
 
   it('a failing photo search still returns the words', async () => {
-    const d = deps({ callModel: vi.fn(async () => withQueries), findPhoto: vi.fn(async () => { throw new Error('pexels down') }) })
+    const d = deps({ callModel: vi.fn(async () => withQueries), findPhoto: vi.fn(async () => { throw new Error('pixabay down') }) })
     const r = await handleWords({ body: { profile, topic: 'Магазин', known: [] } }, d)
     expect(r.status).toBe(200)
     expect((r.json as { words: { photo?: string }[] }).words.every((w) => !w.photo)).toBe(true)
