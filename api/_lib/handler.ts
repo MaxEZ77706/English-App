@@ -11,7 +11,7 @@ export type BaseDeps = {
 export type Deps = BaseDeps & {
   callModel: (system: string, msgs: ChatMsg[]) => Promise<string>
   // Фото к словам (Pixabay); нет ключа — нет и фото.
-  findPhoto?: (query: string) => Promise<string | null>
+  findPhoto?: (query: string, word: string) => Promise<string | null>
 }
 
 export type Result = { status: number; json: unknown }
@@ -175,11 +175,11 @@ export async function handleWords(
 }
 
 // Ищет фото ко всем словам сразу; что не нашлось, остаётся с эмодзи. Запрос к фотобанку наружу не отдаём.
-async function withPhotos(words: TopicWord[], find?: (q: string) => Promise<string | null>): Promise<TopicWord[]> {
+async function withPhotos(words: TopicWord[], find?: (q: string, word: string) => Promise<string | null>): Promise<TopicWord[]> {
   return Promise.all(
     words.map(async ({ photoQuery, ...w }) => {
       if (!find || !photoQuery) return w
-      const photo = await find(photoQuery).catch(() => null)
+      const photo = await find(photoQuery, w.word).catch(() => null)
       return photo ? { ...w, photo } : w
     }),
   )

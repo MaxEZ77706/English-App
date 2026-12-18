@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { createPhotoFinder } from '../../api/_lib/pixabay'
 
 const ok = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
-const hit = (url: string) => ok({ hits: [{ previewURL: url }] })
+const hit = (url: string) => ok({ hits: [{ previewURL: url, tags: 'bread, loaf, cheese' }] })
 
 describe('Pixabay photo finder', () => {
   it('asks Pixabay for a safe photo and returns its small picture', async () => {
@@ -45,12 +45,22 @@ describe('Pixabay photo finder', () => {
     const url = new URL((f.mock.calls[0] as unknown as [string])[0])
     expect(Number(url.searchParams.get('per_page'))).toBeGreaterThanOrEqual(10)
   })
-  it('keeps the first photo when no tags match better, and skips foreign pictures', async () => {
+  it('gives no photo when no picture shows the subject: the word keeps its emoji', async () => {
     const hits = [
       { previewURL: 'https://evil.example/x.jpg', tags: 'bread, loaf' },
       { previewURL: 'https://cdn.pixabay.com/photo/first_150.jpg', tags: 'food' },
       { previewURL: 'https://cdn.pixabay.com/photo/second_150.jpg', tags: 'kitchen' },
     ]
-    expect(await createPhotoFinder('KEY', vi.fn(async () => ok({ hits })))('loaf of bread')).toBe('https://cdn.pixabay.com/photo/first_150.jpg')
+    expect(await createPhotoFinder('KEY', vi.fn(async () => ok({ hits })))('loaf of bread', 'bread')).toBeNull()
+    // «Сдача»: дети держатся за руки — совпало только «hand», а монет на фото нет.
+    const kids = [{ previewURL: 'https://cdn.pixabay.com/photo/kids_150.jpg', tags: 'children, hand in hand, sunset' }]
+    expect(await createPhotoFinder('KEY', vi.fn(async () => ok({ hits: kids })))('coins in hand', 'change')).toBeNull()
+  })
+  it('accepts a photo whose tags name the word itself, even if the search phrase differs', async () => {
+    const hits = [
+      { previewURL: 'https://cdn.pixabay.com/photo/open_150.jpg', tags: 'open, sign, neon' },
+      { previewURL: 'https://cdn.pixabay.com/photo/sale_150.jpg', tags: 'discount, percent, tag' },
+    ]
+    expect(await createPhotoFinder('KEY', vi.fn(async () => ok({ hits })))('sale sign', 'discount')).toBe('https://cdn.pixabay.com/photo/sale_150.jpg')
   })
 })

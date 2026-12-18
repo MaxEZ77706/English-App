@@ -69,6 +69,7 @@ describe('photos for words', () => {
       ],
     })
     expect(findPhoto).toHaveBeenCalledTimes(2) // для «how much?» фото не ищем
+    expect(findPhoto).toHaveBeenCalledWith('loaf of bread', 'bread')
   })
 
   it('a failing photo search still returns the words', async () => {
