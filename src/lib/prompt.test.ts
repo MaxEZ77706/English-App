@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSystemPrompt, buildWordsPrompt, chatStart, cleanDone, cleanReply, lessonPlan, lessonStart, LESSON_START, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
+import { buildSystemPrompt, buildWordsPrompt, chatStart, cleanDone, cleanReply, lessonPlan, lessonStart, LESSON_START, sceneStart, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
 
 describe('buildSystemPrompt', () => {
   it('A1 asks for Russian explanations and includes age', () => {
@@ -360,5 +360,20 @@ describe('photo search queries', () => {
       { word: 'cash', translation: 'наличные' },
       { word: 'hello', translation: 'привет' },
     ])
+  })
+})
+
+describe('role-play scenes', () => {
+  const scene = { role: 'a friendly waiter', place: 'a small café', task: 'Закажите кофе и попросите счёт.' }
+  it('Anna sets the scene in Russian, plays the role and steps out when the task is done', () => {
+    const t = sceneStart(scene)
+    expect(t).toContain('You play a friendly waiter in a small café')
+    expect(t).toContain('Закажите кофе и попросите счёт.')
+    expect(t).toContain('Stay in character')
+    expect(t).toContain('When the task is done, step out of the role')
+    expect(t).toContain('Do not teach new words')
+  })
+  it('continuing a scene picks it up in character', () => {
+    expect(sceneStart(scene, true)).toContain('Continue the scene where you left off')
   })
 })

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Picture } from '../components/Board'
 import Face from '../components/Face'
 import Icon from '../components/Icon'
+import { SCENES } from '../data/scenes'
 import { TOPICS, type Topic } from '../data/topics'
 import { DAILY_GOAL_MIN, lastWeek, loadActivity, minutesOn, streak } from '../lib/activity'
 import { readAloud } from '../lib/readAloud'
@@ -302,6 +303,19 @@ export default function Home({
           </div>
         </form>
       )}
+
+      <h2 className="home-h2">Сценки</h2>
+      <p className="hint">Анна играет роль: официанта, врача, продавца. Ваша задача — договориться по-английски.</p>
+      <ul className="topics">
+        {SCENES.map((s) => (
+          <li key={s.id}>
+            <button type="button" className="topic" onClick={() => onTalk(s)}>
+              <Icon name={s.icon} size={20} />
+              <span>{s.ru}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

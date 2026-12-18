@@ -1,6 +1,8 @@
 import type { IconName } from '../components/Icon'
 
-export type Topic = { id: string; ru: string; en: string; icon: IconName; tone: string }
+// Сценка: Анна играет роль, ученица решает задачу из жизни.
+export type Scene = { role: string; place: string; task: string }
+export type Topic = { id: string; ru: string; en: string; icon: IconName; tone: string; scene?: Scene }
 
 export const TOPICS: Topic[] = [
   { id: 'food', ru: 'Еда и кафе', en: 'Food and cafes', icon: 'cup', tone: 'amber' },

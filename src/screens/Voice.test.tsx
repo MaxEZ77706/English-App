@@ -6,6 +6,7 @@ import type { Mic } from '../lib/teacher/mic'
 import type { Player } from '../lib/teacher/player'
 import type { ScribeHandlers } from '../lib/teacher/scribe'
 import { LESSONS } from '../data/lessons'
+import { SCENES } from '../data/scenes'
 import Voice, { type VoiceDeps } from './Voice'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -785,4 +786,25 @@ test('after the lesson a short summary shows what went well and one correction, 
   expect(card.textContent).toContain('Фраз по-английски: 1, без ошибок: 0')
   expect(card.textContent).toContain('I like coffee.')
   expect(JSON.parse(localStorage.getItem('mistakes')!)[0]).toMatchObject({ said: 'I likes coffee', fixed: 'I like coffee.' })
+})
+
+test('a scene shows the task, sends the role-play opener and asks for no new words', async () => {
+  localStorage.clear()
+  localStorage.setItem('words', JSON.stringify([{ id: '1', word: 'tea', translation: 'чай', box: 2, due: 0, topic: 'В кафе' }]))
+  stubServer()
+  const topicWords = vi.fn().mockResolvedValue([{ word: 'menu', translation: 'меню' }])
+  const f = fakes({ topicWords })
+  const scene = SCENES[0]
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Voice profile={profile} deps={f.deps} topic={scene} />))
+  expect(el.textContent).toContain('Сценка:')
+  expect(el.textContent).toContain('Задание: Закажите кофе')
+  click(el, 'Начать урок')
+  await flush()
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('role-play')
+  expect(opener).toContain('a friendly waiter')
+  expect(opener).not.toContain('чай') // без разминки
+  expect(topicWords).not.toHaveBeenCalled()
 })

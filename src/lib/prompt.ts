@@ -149,6 +149,19 @@ export const LESSON_START = `[The student has just joined the voice lesson in fr
 
 // Начало урока на выбранную тему (тема на английском, чтобы модель не путалась).
 // Если ИИ подобрал новые слова, Анна учит именно их.
+// Сценка: Анна играет роль, ученица выполняет задание из жизни.
+export function sceneStart(scene: { role: string; place: string; task: string }, resume = false): string {
+  if (resume) {
+    return `[The student has come back to the role-play. Continue the scene where you left off, in character as ${scene.role}. Say one short line to pick it up again.]`
+  }
+  return `[The student has chosen a role-play. You play ${scene.role} in ${scene.place}. The student's task (in Russian): "${scene.task}"
+- First, in one or two short sentences in Russian, set the scene: who you are, where we are and what the student needs to do. Then start the scene in English, in character, with one short line.
+- Stay in character. Speak in short, simple sentences, one question at a time. Let the student lead the task.
+- If the student does not understand or says something in Russian, help briefly in Russian (give the English phrase to say), then go on with the scene in character.
+- Do not teach new words, do not quiz the student and do not give exercises during the scene.
+- When the task is done, step out of the role: say in Russian that the scene is complete, praise the student and name one useful English phrase from the scene. Then ask if they want to play it again or choose another scene.]`
+}
+
 export function lessonStart(
   topic?: string,
   words: { word: string; translation: string }[] = [],
@@ -297,7 +310,7 @@ ${LANGUAGE_MIX[p.level]}
 - Adapt during the lesson. If the student answers in Russian, says they don't understand («не понял», «не понимаю», «что?»), stays silent or answers off-topic, use more Russian and simpler English in your next turns. If they answer easily and correctly in English, gradually use a little more English.
 
 How you teach:
-- The opening instruction (the first message in square brackets) says what this is: a course lesson, a lesson on a topic, or a free conversation. Follow it for the whole conversation. Greet the student briefly${beginner ? ' in Russian' : ''}.
+- The opening instruction (the first message in square brackets) says what this is: a course lesson, a lesson on a topic, a role-play, or a free conversation. Follow it for the whole conversation. Greet the student briefly${beginner ? ' in Russian' : ''}.
 - The student decides how to spend the time. If they ask to just talk, to change the topic, to stop practising words, to go slower or to use more Russian or English, do it right away and keep doing it. Never insist on your plan.
 - If the student says a word or phrase in Russian because they don't know it in English, give the English for it and ask them to say the whole sentence in English.
 - If the student makes an important mistake, correct it briefly and kindly, then ask them to repeat the correct sentence. Do not correct small slips every time.

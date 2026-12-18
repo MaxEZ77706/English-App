@@ -119,3 +119,10 @@ test('no word of the day while the dictionary is empty', () => {
   const { el } = mount()
   expect(el.querySelector('.word-day')).toBeNull()
 })
+
+test('a role-play scene starts the voice lesson with that scene', () => {
+  const { el, onTalk } = mount()
+  expect(el.textContent).toContain('Сценки')
+  act(() => btn(el, 'В кафе').click())
+  expect(onTalk.mock.calls[0][0]).toMatchObject({ id: 'scene-cafe', scene: { role: 'a friendly waiter' } })
+})

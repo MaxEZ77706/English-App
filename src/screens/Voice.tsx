@@ -4,7 +4,7 @@ import type { Topic } from '../data/topics'
 import { addPractice } from '../lib/activity'
 import { wordDiff } from '../lib/diff'
 import { fetchTopicWords } from '../lib/api'
-import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, type Mood, type Correction, type Recall, type TopicWord } from '../lib/prompt'
+import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, sceneStart, type Mood, type Correction, type Recall, type TopicWord } from '../lib/prompt'
 import { lessonTopicName, type Lesson } from '../data/lessons'
 import { reviewWords, saveResult, starsFor } from '../lib/lessons'
 import { addMistake } from '../lib/mistakes'
@@ -409,7 +409,9 @@ export default function Voice({
               ? resumeRef.current
                 ? lessonResume(lessonRef.current, teachRef.current)
                 : lessonPlan(lessonRef.current, teachRef.current, warmRef.current)
-              : lessonStart(topicRef.current?.en, teachRef.current, resumeRef.current ? [] : warmRef.current),
+              : topicRef.current?.scene
+                ? sceneStart(topicRef.current.scene, itemsRef.current.some((it) => !it.hidden))
+                : lessonStart(topicRef.current?.en, teachRef.current, resumeRef.current ? [] : warmRef.current),
             hidden: true,
           }
         : { id: nextId.current++, role: 'user', text }
@@ -523,13 +525,14 @@ export default function Voice({
     teachRef.current = resumeRef.current ? (wordsRef.current?.words ?? []) : []
     // Разминка: несколько слов, которым пора на повторение. Берём до того, как добавятся новые слова урока.
     // На своей теме спрашиваем только слова этой темы (на новой теме разминки нет), в программе — слова прошлых уроков.
-    if (fresh && !l?.review) {
+    if (fresh && !l?.review && !t?.scene) {
       const all = loadWords()
       warmRef.current = warmupWords(l ? all : all.filter((w) => w.topic === t?.ru), Date.now())
       recalledRef.current = new Set()
     }
-    if (!t) warmRef.current = []
-    const wordsP = fresh && t && !l?.review ? wordsFor(deps, profile, t.en) : null
+    if (!t || t.scene) warmRef.current = []
+    // В сценке новых слов нет: Анна играет роль, а не учит.
+    const wordsP = fresh && t && !l?.review && !t.scene ? wordsFor(deps, profile, t.en) : null
     if (fresh && t && l?.review) {
       // Повторение: новых слов нет, Анна повторяет слова, выученные в уроках раздела.
       const old = reviewWords(l, loadWords()).map((w) => ({ word: w.word, translation: w.translation }))
@@ -711,7 +714,7 @@ export default function Voice({
       <div className="call-top">
         {topic ? (
           <span className="call-topic">
-            <span className="call-topic-label">{lesson ? `Урок ${lesson.n} · ` : 'Тема: '}</span>
+            <span className="call-topic-label">{lesson ? `Урок ${lesson.n} · ` : topic.scene ? 'Сценка: ' : 'Тема: '}</span>
             {lesson ? lesson.ru : topic.ru}
             {!running && onClearTopic && (
               <button type="button" className="topic-x" aria-label={lesson ? 'Выйти из урока' : 'Убрать тему'} onClick={onClearTopic}>
@@ -759,7 +762,9 @@ export default function Voice({
             <p>
               {lesson
                 ? `Урок ${lesson.n}: ${lesson.goal.toLowerCase()}.`
-                : topic
+                : topic?.scene
+                  ? `Задание: ${topic.scene.task}`
+                  : topic
                   ? `Анна начнёт урок на тему «${topic.ru}».`
                   : 'Анна поздоровается и предложит тему.'}{' '}
               Отвечайте
