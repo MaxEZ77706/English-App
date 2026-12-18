@@ -174,9 +174,9 @@ export function lessonPlan(
 
 const DONE_EXAMPLE = '[[done 2]] (if 2 answers were correct)'
 // Метка терпима к мелким отклонениям модели: [[done: 2]], [[done 2/3]], [[Done 2]], одна закрывающая скобка.
-const DONE_RE = /\s*\[\[?\s*done\s*:?\s*(\d)[^\]\[]*\]\]?/gi
+const DONE_RE = /\s*\[\[?\s*done\s*:?\s*(\d)[^\][]*\]\]?/gi
 // Что угодно, похожее на метку без числа (например, повторённый пример), просто убираем.
-const DONE_JUNK_RE = /\s*\[\[\s*done[^\]\[]*\]*/gi
+const DONE_JUNK_RE = /\s*\[\[\s*done[^\][]*\]*/gi
 
 // Убирает метку окончания урока из текста Анны. Пока поток не закончился (final=false),
 // прячет и начатую, но ещё не закрытую метку в конце, чтобы её кусок не попал на экран и в озвучку.
@@ -186,9 +186,9 @@ export function cleanDone(raw: string, final = false): { text: string; score: nu
     score = Math.min(3, Number(n))
     return ''
   })
-  if (!final) text = text.replace(/\[(\[[^\]\[]{0,12}\]?)?$/, '')
+  if (!final) text = text.replace(/\[(\[[^\][]{0,12}\]?)?$/, '')
   text = text.replace(DONE_JUNK_RE, '')
-  if (final) text = text.replace(/\s*\[\[?[^\]\[]{0,12}$/, '')
+  if (final) text = text.replace(/\s*\[\[?[^\][]{0,12}$/, '')
   return { text: score === null && !final ? text : text.trimEnd(), score }
 }
 
