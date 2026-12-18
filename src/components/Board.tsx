@@ -1,5 +1,19 @@
+import { useState } from 'react'
 import type { TopicWord } from '../lib/prompt'
 import Icon from './Icon'
+
+// Фото слова, а если его нет или оно не загрузилось — эмодзи.
+function Picture({ word }: { word: TopicWord }) {
+  const [broken, setBroken] = useState(false)
+  if (word.photo && !broken) {
+    return <img className="board-photo" src={word.photo} alt="" loading="lazy" decoding="async" onError={() => setBroken(true)} />
+  }
+  return (
+    <span className="board-emoji" aria-hidden="true">
+      {word.emoji || '•'}
+    </span>
+  )
+}
 
 // Доска урока: новое слово появляется, когда Анна его произносит. После урока видны все слова.
 export default function Board({
@@ -30,9 +44,7 @@ export default function Board({
       <ul className="board-list">
         {shown.map((w) => (
           <li key={w.word} className={`board-word${current.has(w.word.toLowerCase()) ? ' now' : ''}`}>
-            <span className="board-emoji" aria-hidden="true">
-              {w.emoji || '•'}
-            </span>
+            <Picture word={w} />
             <span className="board-en" lang="en">
               {w.word}
             </span>
@@ -48,6 +60,15 @@ export default function Board({
           <li key={`slot${i}`} className="board-slot" aria-hidden="true" />
         ))}
       </ul>
+      {shown.some((w) => w.photo) && (
+        // Условие Pexels: рядом с их фото — ссылка на Pexels.
+        <p className="board-credit">
+          Фото:{' '}
+          <a href="https://www.pexels.com" target="_blank" rel="noopener noreferrer">
+            Pexels
+          </a>
+        </p>
+      )}
       {left > 0 && <p className="sr-only">Ещё слов: {left}. Они появятся, когда Анна их скажет.</p>}
     </section>
   )

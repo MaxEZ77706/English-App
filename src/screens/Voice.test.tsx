@@ -586,3 +586,29 @@ test('Anna\'s words light up as she says them, the rest of her line waits dimmed
   expect(el.querySelector('.line.teacher .ahead')).toBeNull()
   vi.unstubAllGlobals()
 })
+
+test('a word with a stock photo shows the photo on the board, with a link to Pexels', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Our first word is bread. And this is a receipt.']]
+  const topicWords = vi.fn(async () => [
+    { word: 'bread', translation: 'хлеб', emoji: '🍞', photo: 'https://images.pexels.com/photos/1/bread.jpeg' },
+    { word: 'receipt', translation: 'чек', emoji: '🧾' },
+  ])
+  const f = fakes({ topicWords })
+  const el = mountTopic(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  const [bread, receipt] = [...el.querySelectorAll('.board-word')]
+  const img = bread.querySelector('img')!
+  expect(img.getAttribute('src')).toBe('https://images.pexels.com/photos/1/bread.jpeg')
+  expect(bread.textContent).not.toContain('🍞')
+  expect(receipt.querySelector('img')).toBeNull()
+  expect(receipt.textContent).toContain('🧾')
+  const credit = el.querySelector<HTMLAnchorElement>('.board-credit a')!
+  expect(credit.href).toBe('https://www.pexels.com/')
+  // Фото не загрузилось — вместо него эмодзи.
+  act(() => { img.dispatchEvent(new Event('error')) })
+  expect(bread.querySelector('img')).toBeNull()
+  expect(bread.textContent).toContain('🍞')
+})

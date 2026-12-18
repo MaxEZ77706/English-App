@@ -105,3 +105,18 @@ test('fetchTopicWords gives up after 8 seconds and returns []', async () => {
   expect(aborted).toBe(true)
   vi.useRealTimers()
 })
+
+test('fetchTopicWords keeps the emoji and a Pexels photo, drops anything else', async () => {
+  mockFetch(200, {
+    words: [
+      { word: 'bread', translation: 'хлеб', emoji: '🍞', photo: 'https://images.pexels.com/photos/1/b.jpeg', extra: 1 },
+      { word: 'milk', translation: 'молоко', photo: 'javascript:alert(1)' },
+      { word: 'cash', translation: 'наличные', photo: 'https://evil.example/c.jpeg' },
+    ],
+  })
+  expect(await fetchTopicWords(profile, 'Shopping', [])).toEqual([
+    { word: 'bread', translation: 'хлеб', emoji: '🍞', photo: 'https://images.pexels.com/photos/1/b.jpeg' },
+    { word: 'milk', translation: 'молоко' },
+    { word: 'cash', translation: 'наличные' },
+  ])
+})

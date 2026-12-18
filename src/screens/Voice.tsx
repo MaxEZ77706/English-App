@@ -581,10 +581,14 @@ export default function Voice({
       const got = await wordsP
       if (stale()) return
       // Показываем и учим только то, чего в словаре действительно не было.
-      const pics = new Map(got.map((w) => [w.word.trim().toLowerCase(), w.emoji]))
-      const added = addTopicWords(got, t.ru).added.map((w) => {
-        const emoji = pics.get(w.word.toLowerCase())
-        return emoji ? { word: w.word, translation: w.translation, emoji } : { word: w.word, translation: w.translation }
+      // Эмодзи и фото не хранятся в словаре — берём их из ответа сервера.
+      const pics = new Map(got.map((w) => [w.word.trim().toLowerCase(), w]))
+      const added = addTopicWords(got, t.ru).added.map((w): TopicWord => {
+        const p = pics.get(w.word.toLowerCase())
+        const tw: TopicWord = { word: w.word, translation: w.translation }
+        if (p?.emoji) tw.emoji = p.emoji
+        if (p?.photo) tw.photo = p.photo
+        return tw
       })
       wordsRef.current = { topicId: t.id, words: added }
       teachRef.current = added

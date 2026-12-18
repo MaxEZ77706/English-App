@@ -47,3 +47,40 @@ describe('handleWords', () => {
     expect((await handleWords({ body }, d)).status).toBe(429)
   })
 })
+
+describe('photos for words', () => {
+  const withQueries = JSON.stringify({
+    words: [
+      { word: 'bread', translation: 'хлеб', emoji: '🍞', photo_query: 'loaf of bread' },
+      { word: 'how much?', translation: 'сколько стоит?', emoji: '💬', photo_query: '' },
+      { word: 'receipt', translation: 'чек', emoji: '🧾', photo_query: 'shop receipt' },
+    ],
+  })
+
+  it('adds a stock photo to words that can be shown, keeps the emoji, never leaks the search query', async () => {
+    const findPhoto = vi.fn(async (q: string) => (q === 'loaf of bread' ? 'https://images.pexels.com/photos/1/bread.jpeg' : null))
+    const d = deps({ callModel: vi.fn(async () => withQueries), findPhoto })
+    const r = await handleWords({ body: { profile, topic: 'Магазин', known: [] } }, d)
+    expect(r.json).toEqual({
+      words: [
+        { word: 'bread', translation: 'хлеб', emoji: '🍞', photo: 'https://images.pexels.com/photos/1/bread.jpeg' },
+        { word: 'how much?', translation: 'сколько стоит?', emoji: '💬' },
+        { word: 'receipt', translation: 'чек', emoji: '🧾' },
+      ],
+    })
+    expect(findPhoto).toHaveBeenCalledTimes(2) // для «how much?» фото не ищем
+  })
+
+  it('a failing photo search still returns the words', async () => {
+    const d = deps({ callModel: vi.fn(async () => withQueries), findPhoto: vi.fn(async () => { throw new Error('pexels down') }) })
+    const r = await handleWords({ body: { profile, topic: 'Магазин', known: [] } }, d)
+    expect(r.status).toBe(200)
+    expect((r.json as { words: { photo?: string }[] }).words.every((w) => !w.photo)).toBe(true)
+  })
+
+  it('without a photo service the words come without photos', async () => {
+    const d = deps({ callModel: vi.fn(async () => withQueries) })
+    const r = await handleWords({ body: { profile, topic: 'Магазин', known: [] } }, d)
+    expect(JSON.stringify(r.json)).not.toContain('photo')
+  })
+})

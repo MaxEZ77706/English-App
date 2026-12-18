@@ -313,7 +313,12 @@ export function parseCheck(raw: string): Correction | null {
 
 export const TOPIC_WORDS = 10
 
-export type TopicWord = { word: string; translation: string; emoji?: string }
+// photo — адрес фото с Pexels (его добавляет сервер); photoQuery — что искать, только между ИИ и сервером.
+export type TopicWord = { word: string; translation: string; emoji?: string; photo?: string; photoQuery?: string }
+
+// Фото к словам берём только с Pexels: чужой адрес на экран не попадёт.
+export const isPexelsPhoto = (u: unknown): u is string =>
+  typeof u === 'string' && u.length <= 300 && u.startsWith('https://images.pexels.com/')
 
 export const WORDS_SCHEMA = {
   type: 'object',
@@ -322,8 +327,13 @@ export const WORDS_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { word: { type: 'string' }, translation: { type: 'string' }, emoji: { type: 'string' } },
-        required: ['word', 'translation', 'emoji'],
+        properties: {
+          word: { type: 'string' },
+          translation: { type: 'string' },
+          emoji: { type: 'string' },
+          photo_query: { type: 'string' },
+        },
+        required: ['word', 'translation', 'emoji', 'photo_query'],
         additionalProperties: false,
       },
     },
@@ -344,6 +354,7 @@ The conversation topic is: "${topic}" (it may be written in Russian).
 - Never pick any word from the learner's dictionary: ${knownLine}
 - "word" is the English word or phrase in lower case (proper nouns keep capitals). "translation" is a short natural Russian translation.
 - "emoji" is one emoji that pictures the word, or "" if no emoji fits.
+- "photo_query" is a short concrete English search phrase (1-4 plain words) for a stock photo that clearly shows the word, e.g. "loaf of bread" for "bread". Use "" when a photo cannot show the word (greetings, questions, abstract words).
 
 Respond with ONLY a JSON object matching this JSON Schema:
 ${JSON.stringify(WORDS_SCHEMA)}`
@@ -361,7 +372,7 @@ export function parseWords(raw: string, known: string[]): TopicWord[] {
   const out: TopicWord[] = []
   for (const item of list) {
     if (out.length >= TOPIC_WORDS) break
-    const w = item as { word?: unknown; translation?: unknown; emoji?: unknown }
+    const w = item as { word?: unknown; translation?: unknown; emoji?: unknown; photo_query?: unknown }
     if (!w || !isStr(w.word) || !isStr(w.translation)) continue
     const word = w.word.trim()
     const translation = w.translation.trim()
@@ -369,8 +380,13 @@ export function parseWords(raw: string, known: string[]): TopicWord[] {
     if (!word || !translation || seen.has(key)) continue
     seen.add(key)
     const emoji = isStr(w.emoji) ? w.emoji.trim() : ''
+    const tw: TopicWord = { word, translation }
     // Одна картинка, а не текст: короткая строка без букв и цифр.
-    out.push(emoji && emoji.length <= 8 && !/[\p{L}\p{N}]/u.test(emoji) ? { word, translation, emoji } : { word, translation })
+    if (emoji && emoji.length <= 8 && !/[\p{L}\p{N}]/u.test(emoji)) tw.emoji = emoji
+    // Запрос к фотобанку: несколько простых английских слов.
+    const q = isStr(w.photo_query) ? w.photo_query.trim() : ''
+    if (q && q.length <= 40 && /^[a-z][a-z' -]*$/i.test(q)) tw.photoQuery = q
+    out.push(tw)
   }
   return out
 }

@@ -1,4 +1,4 @@
-import { buildCheckPrompt, buildSystemPrompt, buildVoicePrompt, buildWordsPrompt, parseWords } from '../../src/lib/prompt.js'
+import { buildCheckPrompt, buildSystemPrompt, buildVoicePrompt, buildWordsPrompt, parseWords, type TopicWord } from '../../src/lib/prompt.js'
 import type { Level, Profile } from '../../src/lib/types.js'
 
 export type ChatMsg = { role: 'user' | 'assistant'; content: string }
@@ -10,6 +10,8 @@ export type BaseDeps = {
 
 export type Deps = BaseDeps & {
   callModel: (system: string, msgs: ChatMsg[]) => Promise<string>
+  // Фото к словам (Pexels); нет ключа — нет и фото.
+  findPhoto?: (query: string) => Promise<string | null>
 }
 
 export type Result = { status: number; json: unknown }
@@ -165,10 +167,22 @@ export async function handleWords(
     const raw = await deps.callModel(buildWordsPrompt(profile, topic.trim(), knownWords), [
       { role: 'user', content: `Choose the words for the topic "${topic.trim()}".` },
     ])
-    return { status: 200, json: { words: parseWords(raw, knownWords) } }
+    const words = await withPhotos(parseWords(raw, knownWords), deps.findPhoto)
+    return { status: 200, json: { words } }
   } catch {
     return { status: 502, json: { error: 'upstream' } }
   }
+}
+
+// Ищет фото ко всем словам сразу; что не нашлось, остаётся с эмодзи. Запрос к фотобанку наружу не отдаём.
+async function withPhotos(words: TopicWord[], find?: (q: string) => Promise<string | null>): Promise<TopicWord[]> {
+  return Promise.all(
+    words.map(async ({ photoQuery, ...w }) => {
+      if (!find || !photoQuery) return w
+      const photo = await find(photoQuery).catch(() => null)
+      return photo ? { ...w, photo } : w
+    }),
+  )
 }
 
 export type TranslateDeps = BaseDeps & { translate: (text: string) => Promise<string> }

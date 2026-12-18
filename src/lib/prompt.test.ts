@@ -280,3 +280,26 @@ describe('mood tags', () => {
     expect(cleanReply('Look [x] here').text).toBe('Look [x] here')
   })
 })
+
+describe('photo search queries', () => {
+  it('the model is asked for a photo search query', () => {
+    expect(JSON.stringify(WORDS_SCHEMA)).toContain('photo_query')
+    expect(buildWordsPrompt({ age: 64, level: 'A2' }, 'Магазин', [])).toContain('photo_query')
+  })
+  it('parseWords keeps a plain English query and drops junk', () => {
+    const raw = JSON.stringify({
+      words: [
+        { word: 'bread', translation: 'хлеб', emoji: '', photo_query: ' loaf of bread ' },
+        { word: 'milk', translation: 'молоко', emoji: '', photo_query: '<script>' },
+        { word: 'cash', translation: 'наличные', emoji: '', photo_query: 'x'.repeat(41) },
+        { word: 'hello', translation: 'привет', emoji: '', photo_query: '' },
+      ],
+    })
+    expect(parseWords(raw, [])).toEqual([
+      { word: 'bread', translation: 'хлеб', photoQuery: 'loaf of bread' },
+      { word: 'milk', translation: 'молоко' },
+      { word: 'cash', translation: 'наличные' },
+      { word: 'hello', translation: 'привет' },
+    ])
+  })
+})

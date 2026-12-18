@@ -213,10 +213,16 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .board-ru { flex: 1; font-size: 18px; color: var(--muted); }
 .board-say { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 40px; color: var(--accent); background: none; border: 0; border-radius: 10px; cursor: pointer; }
 .board-slot { height: 24px; border: 1px dashed var(--line); border-radius: 12px; }
-.board.compact .board-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.board.compact .board-word { display: grid; grid-template-columns: 28px 1fr; gap: 0 8px; align-content: center; align-items: center; min-height: 56px; padding: 6px 8px; }
+.board.compact { margin: 4px 12px 8px; padding: 12px; }
+.board.compact .board-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.board.compact .board-word { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 8px; align-content: center; align-items: center; min-height: 56px; padding: 6px 8px; }
 .board.compact .board-emoji { grid-row: 1 / span 2; width: 28px; font-size: 24px; }
-.board.compact .board-en { font-size: 19px; line-height: 24px; overflow-wrap: anywhere; }
+.board-photo { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; background: var(--line); }
+.board.compact .board-word:has(.board-photo) { grid-template-columns: 44px minmax(0, 1fr); }
+.board.compact .board-photo { grid-row: 1 / span 2; width: 44px; height: 44px; }
+.board-credit { margin: 8px 0 0; font-size: 14px; color: var(--muted); text-align: right; }
+.board-credit a { color: inherit; }
+.board.compact .board-en { min-width: 0; font-size: 18px; line-height: 23px; overflow-wrap: break-word; hyphens: auto; }
 .board.compact .board-ru { font-size: 16px; line-height: 20px; }
 @keyframes write-in { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
 .call-stage { display: flex; flex-direction: column; align-items: center; padding: 8px 20px; }
