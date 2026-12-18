@@ -612,3 +612,47 @@ test('a word with a stock photo shows the photo on the board, with a link to Pix
   expect(bread.querySelector('img')).toBeNull()
   expect(bread.textContent).toContain('🍞')
 })
+
+test('a topic lesson starts with a warm-up of old words and saves what was remembered', async () => {
+  localStorage.clear()
+  const DAY = 86400000
+  localStorage.setItem(
+    'words',
+    JSON.stringify([
+      { id: '1', word: 'cashier', translation: 'кассир', box: 2, due: Date.now() - DAY },
+      { id: '2', word: 'receipt', translation: 'чек', box: 3, due: Date.now() - DAY },
+      { id: '3', word: 'later', translation: 'позже', box: 2, due: Date.now() + DAY },
+    ]),
+  )
+  talkReplies = [['Hello! Как сказать «кассир»? '], ['Yes, cashier! [[recall cashier yes]] ', 'And «чек»? ', 'It is receipt. [[recall receipt no]]']]
+  stubServer()
+  const f = fakes({ topicWords: vi.fn().mockResolvedValue([{ word: 'bread', translation: 'хлеб' }]) })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Voice profile={profile} deps={f.deps} topic={shopTopic} />))
+  click(el, 'Начать урок')
+  await flush()
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('warm-up')
+  expect(opener).toContain('«кассир» (cashier)')
+  expect(opener).toContain('«чек» (receipt)')
+  expect(opener).not.toContain('позже')
+  // Новые слова урока в разминку не попадают и на доске ответов разминки нет.
+  expect(opener).toContain('bread (хлеб)')
+  expect(el.querySelector('.board')!.textContent).not.toContain('cashier')
+
+  f.finishSpeech()
+  await wait(350)
+  act(() => f.scribe().onCommitted('cashier'))
+  await flush()
+  expect(el.textContent).toContain('Yes, cashier!')
+  expect(el.textContent).not.toContain('recall')
+  expect(f.said.join(' ')).not.toContain('recall')
+  const ws = JSON.parse(localStorage.getItem('words')!) as { word: string; box: number; due: number }[]
+  const cashier = ws.find((w) => w.word === 'cashier')!
+  const receipt = ws.find((w) => w.word === 'receipt')!
+  expect(cashier.box).toBe(3)
+  expect(cashier.due).toBeGreaterThan(Date.now() + 2 * DAY)
+  expect(receipt.box).toBe(1)
+  expect(ws.find((w) => w.word === 'later')!.box).toBe(2)
+})

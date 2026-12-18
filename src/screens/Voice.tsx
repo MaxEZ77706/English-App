@@ -4,10 +4,11 @@ import type { Topic } from '../data/topics'
 import { addPractice } from '../lib/activity'
 import { wordDiff } from '../lib/diff'
 import { fetchTopicWords } from '../lib/api'
-import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, type Mood, type Correction, type TopicWord } from '../lib/prompt'
+import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, type Mood, type Correction, type Recall, type TopicWord } from '../lib/prompt'
 import { lessonTopicName, type Lesson } from '../data/lessons'
 import { reviewWords, saveResult, starsFor } from '../lib/lessons'
-import { addTopicWords, loadWords } from '../lib/storage'
+import { addTopicWords, loadWords, saveWords } from '../lib/storage'
+import { review, warmupWords } from '../lib/srs'
 import { markEnglish } from '../lib/teacher/lang'
 import Face from '../components/Face'
 import Said from '../components/Said'
@@ -18,7 +19,7 @@ import { readAloud } from '../lib/readAloud'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
 import { openScribe, type Scribe, type ScribeHandlers } from '../lib/teacher/scribe'
-import type { Profile } from '../lib/types'
+import type { Profile, Word } from '../lib/types'
 import { checkPhrase, fetchTts, getSttToken, splitSentences, talk, translateLine, type Turn, type VoiceError } from '../lib/voice'
 
 type Item = {
@@ -149,6 +150,8 @@ export default function Voice({
   const [lessonWords, setLessonWords] = useState<{ topicId: string; words: TopicWord[] } | null>(null)
   const wordsRef = useRef<{ topicId: string; words: TopicWord[] } | null>(null)
   const teachRef = useRef<TopicWord[]>([]) // слова, которые просим Анну учить в этом старте
+  const warmRef = useRef<Word[]>([]) // старые слова для разминки в начале урока
+  const recalledRef = useRef(new Set<string>()) // слова разминки, результат которых уже записан
   const showTrRef = useRef(showTr)
   useEffect(() => {
     topicRef.current = topic
@@ -342,6 +345,21 @@ export default function Voice({
     return heardWords(words, texts).size === words.length
   }
 
+  // Анна отметила, вспомнила ли ученица слово разминки: переносим слово на нужный срок повторения.
+  function saveRecalls(recalls: Recall[]) {
+    const fresh = recalls.filter(
+      (r) => !recalledRef.current.has(r.word) && warmRef.current.some((w) => w.word.toLowerCase() === r.word),
+    )
+    if (fresh.length === 0) return
+    const now = Date.now()
+    const ws = loadWords().map((w) => {
+      const r = fresh.find((x) => x.word === w.word.toLowerCase())
+      return r ? review(w, r.ok, now) : w
+    })
+    for (const r of fresh) recalledRef.current.add(r.word)
+    saveWords(ws)
+  }
+
   function recordLesson(l: Lesson, stars: 1 | 2 | 3): string {
     recordedRef.current = true
     saveResult(l.id, stars)
@@ -378,8 +396,10 @@ export default function Voice({
             id: nextId.current++,
             role: 'user',
             text: lessonRef.current
-              ? (resumeRef.current ? lessonResume : lessonPlan)(lessonRef.current, teachRef.current)
-              : lessonStart(topicRef.current?.en, teachRef.current),
+              ? resumeRef.current
+                ? lessonResume(lessonRef.current, teachRef.current)
+                : lessonPlan(lessonRef.current, teachRef.current, warmRef.current)
+              : lessonStart(topicRef.current?.en, teachRef.current, resumeRef.current ? [] : warmRef.current),
             hidden: true,
           }
         : { id: nextId.current++, role: 'user', text }
@@ -414,8 +434,9 @@ export default function Voice({
           if (turn !== turnRef.current) return
           raw += chunk
           // Метку окончания урока не показываем и не озвучиваем.
-          const { text, score, mood } = cleanReply(raw)
+          const { text, score, mood, recalls } = cleanReply(raw)
           if (score !== null) doneRef.current = score
+          saveRecalls(recalls)
           if (mood) showMood(mood)
           shown = text
           spoken = Math.min(spoken, text.length)
@@ -439,6 +460,7 @@ export default function Voice({
     streamingRef.current = null
     const end = cleanReply(raw, true)
     if (end.score !== null) doneRef.current = end.score
+    saveRecalls(end.recalls)
     if (end.text !== shown) {
       shown = end.text
       patch(botItem.id, { text: shown })
@@ -485,6 +507,12 @@ export default function Voice({
     // Продолжение урока: те же слова, без повторного начала.
     resumeRef.current = !!l && !fresh
     teachRef.current = resumeRef.current ? (wordsRef.current?.words ?? []) : []
+    // Разминка: несколько слов, которым пора на повторение. Берём до того, как добавятся новые слова урока.
+    if (fresh && !l?.review) {
+      warmRef.current = warmupWords(loadWords(), Date.now())
+      recalledRef.current = new Set()
+    }
+    if (!t) warmRef.current = []
     const wordsP = fresh && t && !l?.review ? wordsFor(deps, profile, t.en) : null
     if (fresh && t && l?.review) {
       // Повторение: новых слов нет, Анна повторяет слова, выученные в уроках раздела.

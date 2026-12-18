@@ -144,16 +144,31 @@ export const LESSON_START = '[The student has just joined the voice lesson. Gree
 
 // Начало урока на выбранную тему (тема на английском, чтобы модель не путалась).
 // Если ИИ подобрал новые слова, Анна учит именно их.
-export function lessonStart(topic?: string, words: { word: string; translation: string }[] = []): string {
+export function lessonStart(
+  topic?: string,
+  words: { word: string; translation: string }[] = [],
+  warm: { word: string; translation: string }[] = [],
+): string {
   if (!topic) return LESSON_START
   const base = `The student has just joined the voice lesson and chose the topic "${topic}". Greet them warmly and start the lesson on this topic.`
-  return words.length ? `[${base} ${teachWords(words, 'lesson')}]` : `[${base}]`
+  const parts = [base]
+  if (warm.length) parts.push(`Right after the greeting, ${warmupStep(warm)}`)
+  if (words.length) parts.push(teachWords(words, 'lesson'))
+  return `[${parts.join(' ')}]`
 }
+
+// Разминка: Анна спрашивает по-русски, как сказать старые слова, и после каждого ответа ставит невидимую метку.
+function warmupStep(warm: { word: string; translation: string }[]): string {
+  const asks = warm.map((w) => `«${w.translation}» (${w.word})`).join(', ')
+  return `do a short warm-up with words the student learned earlier. Ask in Russian how to say each of them in English, one at a time: ${asks}. After the student answers, say whether it was right and give the correct word. Right after that, write the hidden mark ${RECALL_EXAMPLE} with the English word and yes if the student remembered it, or no if not. One mark per word. The marks are hidden from the student and are not read aloud.`
+}
+const RECALL_EXAMPLE = '[[recall cashier yes]] or [[recall cashier no]]'
 
 // Урок по программе: Анна ведёт его по плану и в конце ставит невидимую метку с результатом проверки.
 export function lessonPlan(
   lesson: { n: number; en: string; goal: string; pattern: string; scene: string; review?: boolean },
   words: { word: string; translation: string }[],
+  warm: { word: string; translation: string }[] = [],
 ): string {
   const list = words.map((w) => `${w.word} (${w.translation})`).join(', ')
   const wordsStep = lesson.review
@@ -163,13 +178,17 @@ export function lessonPlan(
     : words.length
       ? `Teach these new words one at a time, in this order: ${list}. They are shown to the student on the screen. Use each in a simple sentence and let the student say it.`
       : 'Teach 8-10 useful words for this topic one at a time.'
+  const steps = [
+    `Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}».`,
+    ...(warm.length && !lesson.review ? [`Warm-up: ${warmupStep(warm)}`] : []),
+    wordsStep,
+    `Key phrase: "${lesson.pattern}". Explain it in two short sentences in Russian and ask the student to say it.`,
+    `Role-play: ${lesson.scene} Keep it short and simple, a few turns.`,
+    'Quick check: ask exactly 3 short questions about the words and the key phrase of this lesson, one at a time, and count the correct answers.',
+    `Finish: praise the student and sum up the lesson in Russian in one sentence. At the very end of this last turn write the mark ${DONE_EXAMPLE} where N is the number of correct answers in the quick check (0-3). Write the mark only once, only at the end of the lesson. It is hidden from the student and is not read aloud.`,
+  ]
   return `[The student has just joined lesson ${lesson.n} of the course: "${lesson.en}". Lead this lesson step by step, one short turn at a time:
-1. Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}».
-2. ${wordsStep}
-3. Key phrase: "${lesson.pattern}". Explain it in two short sentences in Russian and ask the student to say it.
-4. Role-play: ${lesson.scene} Keep it short and simple, a few turns.
-5. Quick check: ask exactly 3 short questions about the words and the key phrase of this lesson, one at a time, and count the correct answers.
-6. Finish: praise the student and sum up the lesson in Russian in one sentence. At the very end of this last turn write the mark ${DONE_EXAMPLE} where N is the number of correct answers in the quick check (0-3). Write the mark only once, only at the end of the lesson. It is hidden from the student and is not read aloud.]`
+${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
 }
 
 const DONE_EXAMPLE = '[[done 2]] (if 2 answers were correct)'
@@ -196,16 +215,30 @@ export type Mood = 'happy' | 'surprised'
 const MOOD_RE = /\s*\[(happy|surprised)\]\s*/gi
 
 // Текст Анны без служебных меток: метки окончания урока и настроения лица.
-export function cleanReply(raw: string, final = false): { text: string; score: number | null; mood: Mood | null } {
+export type Recall = { word: string; ok: boolean }
+const RECALL_RE = /\s*\[\[\s*recall\s+([^\][]+?)\s+(yes|no)\s*\]\]/gi
+
+export function cleanReply(
+  raw: string,
+  final = false,
+): { text: string; score: number | null; mood: Mood | null; recalls: Recall[] } {
   let mood: Mood | null = null
-  let text = raw.replace(MOOD_RE, (_m, name: string, offset: number) => {
+  const recalls: Recall[] = []
+  // Метки разминки: какое слово ученик вспомнил, а какое нет.
+  let text = raw.replace(RECALL_RE, (_m, word: string, yn: string) => {
+    recalls.push({ word: word.trim().toLowerCase(), ok: yn.toLowerCase() === 'yes' })
+    return ''
+  })
+  // Начатая, но ещё не закрытая длинная метка в конце: пока поток идёт, прячем; в конце убираем.
+  text = text.replace(/\s*\[\[\s*rec[^\][]*\]?$/i, (m) => (!final && /^\s/.test(m) ? ' ' : ''))
+  text = text.replace(MOOD_RE, (_m, name: string, offset: number) => {
     mood = name.toLowerCase() as Mood
     return offset === 0 ? '' : ' '
   })
   // Пока поток идёт, прячем начатую метку настроения в конце («[hap»).
   if (!final) text = text.replace(/\[[a-z]{1,9}$/i, '')
   const done = cleanDone(text, final)
-  return { text: done.text, score: done.score, mood }
+  return { text: done.text, score: done.score, mood, recalls }
 }
 
 // Продолжение урока после перерыва (экран погас, нажали «Закончить»): без повторного начала.

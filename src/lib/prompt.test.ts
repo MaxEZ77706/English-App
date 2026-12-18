@@ -270,14 +270,51 @@ describe('mood tags', () => {
     expect(t).toContain('[surprised]')
   })
   it('cleanReply strips mood tags, reads the last mood and keeps the done mark logic', () => {
-    expect(cleanReply('[happy] Great job! [[done 3]]', true)).toEqual({ text: 'Great job!', score: 3, mood: 'happy' })
-    expect(cleanReply('[Surprised] Oh, not quite.')).toEqual({ text: 'Oh, not quite.', score: null, mood: 'surprised' })
-    expect(cleanReply('Hello there.')).toEqual({ text: 'Hello there.', score: null, mood: null })
+    expect(cleanReply('[happy] Great job! [[done 3]]', true)).toEqual({ text: 'Great job!', score: 3, mood: 'happy', recalls: [] })
+    expect(cleanReply('[Surprised] Oh, not quite.')).toEqual({ text: 'Oh, not quite.', score: null, mood: 'surprised', recalls: [] })
+    expect(cleanReply('Hello there.')).toEqual({ text: 'Hello there.', score: null, mood: null, recalls: [] })
   })
   it('hides an unfinished tag while streaming', () => {
     expect(cleanReply('[hap').text).toBe('')
     expect(cleanReply('Well. [surp').text).toBe('Well. ')
     expect(cleanReply('Look [x] here').text).toBe('Look [x] here')
+  })
+})
+
+describe('warm-up with words due for review', () => {
+  const warm = [
+    { word: 'cashier', translation: 'кассир' },
+    { word: 'shopping cart', translation: 'тележка' },
+  ]
+  const lesson = { n: 6, en: 'At a cafe', goal: 'Научимся заказывать', pattern: "I'd like a coffee.", scene: 'You are a waiter.' }
+  it('lessonPlan adds a warm-up step that asks the old words and asks for recall marks', () => {
+    const t = lessonPlan(lesson, [{ word: 'menu', translation: 'меню' }], warm)
+    expect(t).toContain('кассир')
+    expect(t).toContain('тележка')
+    expect(t).toContain('[[recall cashier yes]]')
+    expect(t.indexOf('кассир')).toBeLessThan(t.indexOf('menu (меню)'))
+    expect(t).toContain('[[done 2]]')
+  })
+  it('lessonPlan without warm-up words has no warm-up step', () => {
+    expect(lessonPlan(lesson, [])).not.toContain('recall')
+  })
+  it('lessonStart adds the warm-up for topic lessons', () => {
+    const s = lessonStart('Shopping', [{ word: 'bread', translation: 'хлеб' }], warm)
+    expect(s).toContain('кассир')
+    expect(s).toContain('[[recall')
+    expect(lessonStart('Shopping', [], [])).toBe(lessonStart('Shopping'))
+  })
+  it('cleanReply reads recall marks and hides them', () => {
+    const r = cleanReply('Right! [[recall cashier yes]] Next: тележка? ', false)
+    expect(r.text).toBe('Right! Next: тележка? ')
+    expect(r.recalls).toEqual([{ word: 'cashier', ok: true }])
+    const r2 = cleanReply('Not quite, it is shopping cart. [[ Recall shopping cart NO ]]', true)
+    expect(r2.text).toBe('Not quite, it is shopping cart.')
+    expect(r2.recalls).toEqual([{ word: 'shopping cart', ok: false }])
+  })
+  it('hides an unfinished recall mark while streaming, however long', () => {
+    expect(cleanReply('Good. [[recall shopping ca').text).toBe('Good. ')
+    expect(cleanReply('Good. [[recall shopping cart ye', true).text).toBe('Good.')
   })
 })
 
