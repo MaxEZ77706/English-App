@@ -61,3 +61,38 @@ test('shows why a topic was not added and keeps the form open', () => {
   act(() => btn(el, 'Отмена').click())
   expect(el.querySelector('#new-topic')).toBeNull()
 })
+
+test('shows the next lesson, opens it, and explains locked lessons', () => {
+  localStorage.setItem('lessons', JSON.stringify({ l01: { stars: 3, at: 1 } }))
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const onLesson = vi.fn()
+  act(() => createRoot(el).render(<Home active onTalk={vi.fn()} onLesson={onLesson} />))
+  expect(el.textContent).toContain('Пройдено 1 из 20')
+  const card = el.querySelector('.next-lesson')!
+  expect(card.textContent).toContain('Урок 2')
+  expect(card.textContent).toContain('Моя семья')
+  act(() => (card.querySelector('button') as HTMLButtonElement).click())
+  expect(onLesson).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'l02' }))
+
+  const btn = (t: string) => [...el.querySelectorAll('button')].find((b) => b.textContent!.includes(t)) as HTMLButtonElement
+  act(() => btn('Все уроки').click())
+  const rows = [...el.querySelectorAll('.lesson-row')]
+  expect(rows).toHaveLength(20)
+  expect(rows[0].textContent).toContain('★★★')
+  expect(rows[2].classList.contains('locked')).toBe(true)
+  act(() => (rows[2] as HTMLButtonElement).click())
+  expect(onLesson).toHaveBeenCalledTimes(1)
+  expect(el.querySelector('.lesson-locked')!.textContent).toBe('Сначала пройдите урок 2 «Моя семья».')
+  act(() => (rows[0] as HTMLButtonElement).click())
+  expect(onLesson).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'l01' }))
+})
+
+test('when every lesson is passed it says so', () => {
+  localStorage.setItem('lessons', JSON.stringify(Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`l${String(i + 1).padStart(2, '0')}`, { stars: 1, at: 1 }]))))
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Home active onTalk={vi.fn()} />))
+  expect(el.textContent).toContain('Все уроки пройдены')
+  expect(el.textContent).toContain('Пройдено 20 из 20')
+})

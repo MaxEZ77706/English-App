@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
+
+// В jsdom нет микрофона: делаем вид, что он есть, чтобы видеть экран урока.
+vi.mock('./lib/teacher/mic', async (orig) => ({ ...(await orig<object>()), micSupported: () => true }))
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -60,4 +63,18 @@ test('corrupt storage -> fresh user', () => {
   localStorage.setItem('profile', '{bad')
   const el = mount()
   expect(el.textContent).toContain('Давайте познакомимся')
+})
+
+test('starting the next lesson from home opens it in the voice tab; free talk clears it', () => {
+  localStorage.setItem('profile', JSON.stringify({ age: 62, level: 'A2' }))
+  localStorage.setItem('seeded', 'true')
+  const el = mount()
+  const btn = (t: string) => [...el.querySelectorAll('button')].find((b) => b.textContent!.includes(t))!
+  click(btn('Начать урок'))
+  const voice = el.querySelector('.with-tabs > div:nth-child(2)')!
+  expect(voice.hasAttribute('hidden')).toBe(false)
+  expect(voice.textContent).toContain('Урок 1 · Знакомство')
+  click([...el.querySelectorAll('.tab')].find((b) => b.textContent === 'Главная')!)
+  click(btn('Поговорить с Анной'))
+  expect(voice.textContent).not.toContain('Урок 1 ·')
 })

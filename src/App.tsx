@@ -4,6 +4,7 @@ import type { Profile as ProfileData } from './lib/types'
 import Icon, { type IconName } from './components/Icon'
 import Chat from './screens/Chat'
 import type { Topic } from './data/topics'
+import type { Lesson } from './data/lessons'
 import Dictionary from './screens/Dictionary'
 import Home from './screens/Home'
 import Onboarding from './screens/Onboarding'
@@ -23,6 +24,7 @@ export default function App() {
   const [profile, setProfile] = useState<ProfileData | null>(loadProfile)
   const [tab, setTab] = useState<Tab>('home')
   const [topic, setTopic] = useState<Topic | null>(null)
+  const [lesson, setLesson] = useState<Lesson | null>(null)
 
   if (!profile) {
     return (
@@ -43,7 +45,13 @@ export default function App() {
         <Home
           active={tab === 'home'}
           onTalk={(t) => {
+            setLesson(null)
             setTopic(t)
+            setTab('voice')
+          }}
+          onLesson={(l) => {
+            setTopic(null)
+            setLesson(l)
             setTab('voice')
           }}
         />
@@ -53,7 +61,11 @@ export default function App() {
           profile={profile}
           active={tab === 'voice'}
           topic={topic}
-          onClearTopic={() => setTopic(null)}
+          lesson={lesson}
+          onClearTopic={() => {
+            setTopic(null)
+            setLesson(null)
+          }}
         />
       </div>
       <div hidden={tab !== 'chat'}>

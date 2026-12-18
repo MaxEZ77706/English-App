@@ -150,6 +150,44 @@ export function lessonStart(topic?: string, words: { word: string; translation: 
   return words.length ? `[${base} ${teachWords(words, 'lesson')}]` : `[${base}]`
 }
 
+// Урок по программе: Анна ведёт его по плану и в конце ставит невидимую метку с результатом проверки.
+export function lessonPlan(
+  lesson: { n: number; en: string; goal: string; pattern: string; scene: string; review?: boolean },
+  words: { word: string; translation: string }[],
+): string {
+  const list = words.map((w) => `${w.word} (${w.translation})`).join(', ')
+  const wordsStep = lesson.review
+    ? words.length
+      ? `Review these words the student learned earlier, one at a time: ${list}.`
+      : 'Review the key phrases of the earlier lessons.'
+    : words.length
+      ? `Teach these new words one at a time, in this order: ${list}. They are shown to the student on the screen. Use each in a simple sentence and let the student say it.`
+      : 'Teach 3-5 useful words for this topic one at a time.'
+  return `[The student has just joined lesson ${lesson.n} of the course: "${lesson.en}". Lead this lesson step by step, one short turn at a time:
+1. Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}».
+2. ${wordsStep}
+3. Key phrase: "${lesson.pattern}". Explain it in two short sentences in Russian and ask the student to say it.
+4. Role-play: ${lesson.scene} Keep it short and simple, a few turns.
+5. Quick check: ask exactly 3 short questions about the words and the key phrase of this lesson, one at a time, and count the correct answers.
+6. Finish: praise the student and sum up the lesson in Russian in one sentence. At the very end of this last turn write the mark ${DONE_EXAMPLE} where N is the number of correct answers in the quick check (0-3). Write the mark only once, only at the end of the lesson. It is hidden from the student and is not read aloud.]`
+}
+
+const DONE_EXAMPLE = '[[done N]]'
+const DONE_RE = /\s*\[\[\s*done\s*([0-3])\s*\]\]/gi
+
+// Убирает метку окончания урока из текста Анны. Пока поток не закончился (final=false),
+// прячет и начатую, но ещё не закрытую метку в конце, чтобы её кусок не попал на экран и в озвучку.
+export function cleanDone(raw: string, final = false): { text: string; score: number | null } {
+  let score: number | null = null
+  let text = raw.replace(DONE_RE, (_, n: string) => {
+    score = Number(n)
+    return ''
+  })
+  if (!final) text = text.replace(/\[(\[[^\]]{0,12})?$/, '')
+  else text = text.replace(/\s*\[\[[^\]]{0,12}$/, '')
+  return { text: score === null ? text : text.trimEnd(), score }
+}
+
 // Начало чата на тему: Анна здоровается и сама начинает переписку.
 export function chatStart(topic: string, words: { word: string; translation: string }[] = []): string {
   const base = `The student opened the text chat and chose the topic "${topic}". Greet them and start a short, friendly conversation on this topic with one simple question.`

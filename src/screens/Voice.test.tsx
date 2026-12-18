@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Mic } from '../lib/teacher/mic'
 import type { Player } from '../lib/teacher/player'
 import type { ScribeHandlers } from '../lib/teacher/scribe'
+import { LESSONS } from '../data/lessons'
 import Voice, { type VoiceDeps } from './Voice'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -364,4 +365,93 @@ test('words already in the dictionary are not shown or taught as new', async () 
   expect(opener).toContain('milk (молоко)')
   expect(opener).not.toContain('Bread')
   expect(el.querySelector('.board')!.textContent).toContain('0 из 1')
+})
+
+const cafe = LESSONS[5]
+function mountLesson(deps: VoiceDeps, lesson = cafe, onLessonDone = vi.fn()) {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Voice profile={profile} deps={deps} lesson={lesson} onLessonDone={onLessonDone} />))
+  return { el, onLessonDone }
+}
+
+test('a course lesson sends the lesson plan, shows its title and saves words under it', async () => {
+  localStorage.clear()
+  stubServer()
+  const topicWords = vi.fn(async () => [{ word: 'menu', translation: 'меню', emoji: '📋' }])
+  const f = fakes({ topicWords })
+  const { el } = mountLesson(f.deps)
+  expect(el.textContent).toContain('Урок 6 · В кафе')
+  click(el, 'Начать урок')
+  await flush()
+  expect(topicWords).toHaveBeenCalledWith(profile, cafe.en, [])
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('lesson 6 of the course')
+  expect(opener).toContain('menu (меню)')
+  expect(opener).toContain(cafe.pattern)
+  const saved = JSON.parse(localStorage.getItem('words')!) as { word: string; topic?: string }[]
+  expect(saved.map((w) => [w.word, w.topic])).toEqual([['menu', 'В кафе']])
+})
+
+test('the done mark is hidden and never spoken; the lesson ends with stars when Anna finishes', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Excellent work today. See you next time. [[do', 'ne 2]]']]
+  const f = fakes({ topicWords: vi.fn(async () => []) })
+  const { el, onLessonDone } = mountLesson(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  expect(el.textContent).toContain('See you next time.')
+  expect(el.textContent).not.toContain('[[')
+  expect(f.said.join(' ')).not.toContain('[')
+  expect(f.said.join(' ')).toContain('See you next time.')
+  f.finishSpeech()
+  await flush()
+  expect(el.textContent).toContain('Урок 6 пройден: ★★☆')
+  expect(el.textContent).toContain('Начать урок')
+  expect(onLessonDone).toHaveBeenCalled()
+  expect(JSON.parse(localStorage.getItem('lessons')!).l06.stars).toBe(2)
+})
+
+test('without the mark a long lesson with all words heard counts for one star, a short one does not', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Our word is menu. Say: menu.'], ['Our word is menu. Say: menu.']]
+  const f = fakes({ topicWords: vi.fn(async () => [{ word: 'menu', translation: 'меню' }]) })
+  const { el } = mountLesson(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  click(el, 'Закончить')
+  await flush()
+  expect(localStorage.getItem('lessons')).toBeNull()
+  expect(el.textContent).not.toContain('пройден')
+
+  const t0 = Date.now()
+  click(el, 'Начать урок')
+  await flush()
+  const spy = vi.spyOn(Date, 'now').mockReturnValue(t0 + 6 * 60_000)
+  click(el, 'Закончить')
+  await flush()
+  spy.mockRestore()
+  expect(JSON.parse(localStorage.getItem('lessons')!).l06.stars).toBe(1)
+  expect(el.textContent).toContain('Урок 6 пройден: ★☆☆')
+})
+
+test('a review lesson reviews saved words of its section and asks for no new ones', async () => {
+  localStorage.clear()
+  localStorage.setItem('words', JSON.stringify([
+    { id: '1', word: 'hello', translation: 'привет', box: 1, due: 0, topic: 'Знакомство' },
+    { id: '2', word: 'coffee', translation: 'кофе', box: 1, due: 0, topic: 'В кафе' },
+  ]))
+  stubServer()
+  const topicWords = vi.fn(async () => [])
+  const f = fakes({ topicWords })
+  const { el } = mountLesson(f.deps, LESSONS[4])
+  click(el, 'Начать урок')
+  await flush()
+  expect(topicWords).not.toHaveBeenCalled()
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('hello (привет)')
+  expect(opener).not.toContain('coffee')
+  expect(el.querySelector('.board')!.textContent).toContain('из 1')
 })

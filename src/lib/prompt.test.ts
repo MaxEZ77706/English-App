@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildSystemPrompt, buildWordsPrompt, chatStart, lessonStart, LESSON_START, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
+import { buildSystemPrompt, buildWordsPrompt, chatStart, cleanDone, lessonPlan, lessonStart, LESSON_START, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
 
 describe('buildSystemPrompt', () => {
   it('A1 asks for Russian explanations and includes age', () => {
@@ -198,5 +198,36 @@ describe('lesson and chat openers with words', () => {
     expect(s).toContain('"Shopping"')
     expect(s).toContain('bread (хлеб), milk (молоко)')
     expect(s).toContain('chat')
+  })
+})
+
+describe('lesson plan', () => {
+  const lesson = { n: 6, en: 'At a cafe', goal: 'Научимся заказывать', pattern: "I'd like a coffee, please.", scene: 'You are a waiter.' }
+  it('lists the goal, words, key phrase, role-play, check and the done mark', () => {
+    const t = lessonPlan(lesson, [{ word: 'menu', translation: 'меню' }])
+    expect(t).toContain('lesson 6')
+    expect(t).toContain('«Научимся заказывать»')
+    expect(t).toContain('menu (меню)')
+    expect(t).toContain("I'd like a coffee, please.")
+    expect(t).toContain('You are a waiter.')
+    expect(t).toContain('exactly 3 short questions')
+    expect(t).toContain('[[done N]]')
+  })
+  it('review lessons review old words', () => {
+    expect(lessonPlan({ ...lesson, review: true }, [{ word: 'son', translation: 'сын' }])).toContain('Review these words the student learned earlier, one at a time: son (сын)')
+  })
+})
+
+describe('cleanDone', () => {
+  it('strips the mark and reads the score', () => {
+    expect(cleanDone('Well done! See you. [[done 2]]')).toEqual({ text: 'Well done! See you.', score: 2 })
+    expect(cleanDone('Bye [[ DONE 3 ]]', true)).toEqual({ text: 'Bye', score: 3 })
+    expect(cleanDone('No mark here.')).toEqual({ text: 'No mark here.', score: null })
+  })
+  it('hides an unfinished mark while streaming, drops it at the end', () => {
+    expect(cleanDone('Great job. [[do').text).toBe('Great job. ')
+    expect(cleanDone('Great job. [').text).toBe('Great job. ')
+    expect(cleanDone('Great job. [[do', true).text).toBe('Great job.')
+    expect(cleanDone('a [b] c').text).toBe('a [b] c')
   })
 })
