@@ -1,14 +1,70 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { backupFileName, makeBackup, restoreBackup } from '../lib/backup'
+import { reminderIcs } from '../lib/reminder'
 import type { Profile as ProfileData } from '../lib/types'
 import Onboarding from './Onboarding'
 
 interface Props {
   profile: ProfileData
   onSave: (p: ProfileData) => void
+  onRestored?: () => void // прогресс заменён копией: приложение перечитывает данные
 }
 
-export default function Profile({ profile, onSave }: Props) {
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+// На телефоне копию удобнее сразу отправить себе в мессенджер; если так нельзя — просто скачиваем файл.
+async function saveCopy() {
+  const name = backupFileName()
+  const text = makeBackup()
+  const file = new File([text], name, { type: 'application/json' })
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
+  if (nav.canShare?.({ files: [file] }) && nav.share) {
+    try {
+      await nav.share({ files: [file], title: 'Копия прогресса' })
+      return
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return // передумали отправлять
+    }
+  }
+  download(name, text, 'application/json')
+}
+
+export default function Profile({ profile, onSave, onRestored }: Props) {
   const [saved, setSaved] = useState(false)
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+  const [time, setTime] = useState('19:00')
+  const [calendarAdded, setCalendarAdded] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  async function restore(file: File | undefined) {
+    setRestoreError(null)
+    if (!file) return
+    let text: string
+    try {
+      text = await file.text()
+    } catch {
+      return setRestoreError('Не удалось прочитать файл')
+    }
+    if (!window.confirm('Заменить прогресс на этом телефоне данными из копии? Текущий словарь и уроки заменятся.')) return
+    const r = restoreBackup(text)
+    if (!r.ok) return setRestoreError(r.error)
+    onRestored?.()
+  }
+
+  function addReminder() {
+    download('english-lesson-reminder.ics', reminderIcs(time, new Date(), window.location.origin), 'text/calendar;charset=utf-8')
+    setCalendarAdded(true)
+  }
+
   return (
     <>
       <Onboarding
@@ -25,6 +81,53 @@ export default function Profile({ profile, onSave }: Props) {
           <p role="status">Сохранено.</p>
         </div>
       )}
+
+      <section className="screen stack profile-section">
+        <h2>Напоминание</h2>
+        <p className="hint">Каждый день в это время календарь телефона напомнит об уроке.</p>
+        <div>
+          <label className="field" htmlFor="remind-time">Время урока</label>
+          <input id="remind-time" type="time" value={time} onChange={(e) => setTime(e.target.value || '19:00')} />
+        </div>
+        <button type="button" className="btn secondary" onClick={addReminder}>
+          Добавить в календарь
+        </button>
+        {calendarAdded && (
+          <p className="hint" role="status">
+            Если телефон спросит, нажмите «Добавить» — напоминание появится в календаре.
+          </p>
+        )}
+      </section>
+
+      <section className="screen stack profile-section">
+        <h2>Копия прогресса</h2>
+        <p className="hint">
+          Словарь, уроки и история хранятся только на этом телефоне. Сохраните копию, например отправьте файл себе в
+          мессенджер. С ней можно продолжить на новом телефоне.
+        </p>
+        <button type="button" className="btn secondary" onClick={() => void saveCopy()}>
+          Сохранить копию
+        </button>
+        <button type="button" className="btn secondary" onClick={() => fileRef.current?.click()}>
+          Восстановить из копии
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            void restore(f)
+          }}
+        />
+        {restoreError && (
+          <p className="error" role="alert">
+            {restoreError}
+          </p>
+        )}
+      </section>
     </>
   )
 }

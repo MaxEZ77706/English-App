@@ -81,6 +81,7 @@ export default function App() {
             saveProfile(p)
             setProfile(p)
           }}
+          onRestored={() => window.location.reload()}
         />
       </div>
       <nav className="tabbar" aria-label="Разделы">
