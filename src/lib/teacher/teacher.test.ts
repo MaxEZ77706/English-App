@@ -90,6 +90,29 @@ describe('player', () => {
     expect(p.level!()).toBe(0)
   })
 
+  it('tells which piece is playing and how much of it is done, for the karaoke', async () => {
+    const { ctx, sources } = fakeCtx()
+    const c = ctx as unknown as { currentTime: number }
+    c.currentTime = 10
+    const p = createPlayer(ctx, async (t) => new TextEncoder().encode(t).buffer as ArrayBuffer, vi.fn())
+    expect(p.now!()).toBeNull()
+    p.say('Хлеб — это bread.')
+    await tick(); await tick()
+    expect(p.now!()).toEqual({ text: 'Хлеб — это', frac: 0 })
+    c.currentTime = 10.5
+    expect(p.now!()).toEqual({ text: 'Хлеб — это', frac: 0.5 })
+    c.currentTime = 12
+    expect(p.now!()!.frac).toBe(1)
+    sources[0].onended!()
+    await tick(); await tick()
+    expect(p.now!()!.text).toBe('bread.')
+    sources[1].onended!()
+    await tick()
+    expect(p.now!()).toBeNull()
+    p.stop()
+    expect(p.now!()).toBeNull()
+  })
+
   it('plays sentences in order even if later audio arrives first', async () => {
     const { ctx, sources } = fakeCtx()
     const resolvers: Record<string, () => void> = {}

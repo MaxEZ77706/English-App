@@ -556,3 +556,31 @@ test('Anna\'s mood tag changes her face and is never shown or spoken', async () 
   expect(f.said).toEqual(['Wonderful!', 'Say it again.'])
   expect(f.said.join(' ')).not.toContain('[')
 })
+
+test('Anna\'s words light up as she says them, the rest of her line waits dimmed', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Hello there! How are you today?']]
+  let frames: FrameRequestCallback[] = []
+  const frame = () => { const run = frames; frames = []; run.forEach((cb) => cb(0)) }
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frames.push(cb); return 1 })
+  vi.stubGlobal('cancelAnimationFrame', () => {})
+  let playing: { text: string; frac: number } | null = { text: 'How are you today?', frac: 0.6 }
+  const f = fakes()
+  const make = f.deps.createPlayer
+  f.deps.createPlayer = (...a) => ({ ...make(...a), now: () => playing })
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  act(() => frame())
+  const line = el.querySelector('.line.teacher.last')!
+  expect(line.querySelector('.ahead')!.textContent).toBe(' today?')
+  expect(line.textContent).toBe('Hello there! How are you today?')
+  playing = null
+  act(() => frame())
+  expect(line.querySelector('.ahead')!.textContent).toBe(' today?')
+  f.finishSpeech()
+  await wait(350)
+  expect(el.querySelector('.line.teacher .ahead')).toBeNull()
+  vi.unstubAllGlobals()
+})

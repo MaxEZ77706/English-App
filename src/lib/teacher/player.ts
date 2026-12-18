@@ -9,6 +9,8 @@ export type Player = {
   stop(): void
   // Громкость того, что звучит прямо сейчас, 0..1 — по ней двигаются губы Анны.
   level?(): number
+  // Что звучит сейчас: кусок текста и какая доля его уже проиграна (0..1) — для караоке-подсветки.
+  now?(): { text: string; frac: number } | null
 }
 
 export function createPlayer(
@@ -16,12 +18,14 @@ export function createPlayer(
   fetchAudio: (text: string, signal: AbortSignal, lang: Lang) => Promise<ArrayBuffer>,
   onError: (e: unknown) => void,
 ): Player {
-  let queue: Promise<AudioBuffer | null>[] = []
+  let queue: { text: string; audio: Promise<AudioBuffer | null> }[] = []
   let ctrls: AbortController[] = []
   let playing = false
   let epoch = 0
   let done: (() => void) | null = null
   let current: AudioBufferSourceNode | null = null
+  let shown: { text: string; at: number; dur: number } | null = null
+  const clock = () => (typeof ctx.currentTime === 'number' ? ctx.currentTime : performance.now() / 1000)
   const analyser = ctx.createAnalyser?.()
   const wave = analyser ? new Uint8Array(analyser.fftSize) : null
   analyser?.connect(ctx.destination)
@@ -33,7 +37,7 @@ export function createPlayer(
     cb()
   }
 
-  const play = (buf: AudioBuffer) =>
+  const play = (buf: AudioBuffer, text: string) =>
     new Promise<void>((resolve) => {
       const src = ctx.createBufferSource()
       src.buffer = buf
@@ -43,22 +47,27 @@ export function createPlayer(
       const t = setTimeout(finish, buf.duration * 1000 + 1500)
       function finish() {
         clearTimeout(t)
-        if (current === src) current = null
+        if (current === src) {
+          current = null
+          shown = null
+        }
         resolve()
       }
       src.onended = finish
       // Если звук «уснул» (звонок, Siri, другое приложение) — будим перед каждой фразой.
       if (ctx.state !== 'running') void ctx.resume?.().catch(() => {})
       src.start()
+      shown = { text, at: clock(), dur: buf.duration }
     })
 
   async function pump(my: number) {
     playing = true
     while (queue.length > 0) {
-      const buf = await queue[0]
+      const { text, audio } = queue[0]
+      const buf = await audio
       if (my !== epoch) return
       queue.shift()
-      if (buf) await play(buf)
+      if (buf) await play(buf, text)
       if (my !== epoch) return
     }
     playing = false
@@ -72,14 +81,15 @@ export function createPlayer(
       for (const seg of splitByLanguage(text)) {
         const ctrl = new AbortController()
         ctrls.push(ctrl)
-        queue.push(
-          fetchAudio(seg.text, ctrl.signal, seg.lang)
+        queue.push({
+          text: seg.text,
+          audio: fetchAudio(seg.text, ctrl.signal, seg.lang)
             .then((data) => ctx.decodeAudioData(data))
             .catch((e) => {
               if (my === epoch && !ctrl.signal.aborted) onError(e)
               return null
             }),
-        )
+        })
       }
       if (queue.length > 0 && !playing) void pump(my)
     },
@@ -94,8 +104,14 @@ export function createPlayer(
       for (const v of wave) sum += (v - 128) ** 2
       return Math.min(1, Math.sqrt(sum / wave.length) / 128 * 4)
     },
+    now() {
+      if (!shown) return null
+      const frac = shown.dur > 0 ? Math.min(1, Math.max(0, (clock() - shown.at) / shown.dur)) : 1
+      return { text: shown.text, frac }
+    },
     stop() {
       epoch++
+      shown = null
       ctrls.forEach((c) => c.abort())
       ctrls = []
       queue = []

@@ -13,6 +13,7 @@ import Face from '../components/Face'
 import Said from '../components/Said'
 import Board from '../components/Board'
 import { heardWords } from '../lib/board'
+import { spokenUpTo } from '../lib/karaoke'
 import { readAloud } from '../lib/readAloud'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
@@ -218,6 +219,34 @@ export default function Voice({
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [items, interim, phase])
+
+  // Караоке: пока Анна говорит, сказанное в её последней реплике яркое, остальное приглушено.
+  const [karaoke, setKaraoke] = useState<{ id: number; pos: number } | null>(null)
+  useEffect(() => {
+    if (phase !== 'speaking' || typeof requestAnimationFrame !== 'function') return
+    let raf = 0
+    let seen = { id: -1, from: 0, seg: '', pos: 0 }
+    const loop = () => {
+      const now = playerRef.current?.now?.()
+      const bot = [...itemsRef.current].reverse().find((it) => it.role === 'assistant' && !it.hidden)
+      if (now && bot) {
+        if (bot.id !== seen.id) seen = { id: bot.id, from: 0, seg: '', pos: 0 }
+        // Новый кусок ищем после начала прошлого, чтобы повтор слова не сбивал подсветку назад.
+        const r = spokenUpTo(bot.text, now.text, now.frac, seen.from)
+        if (r) {
+          if (now.text !== seen.seg) seen.from = r.start
+          seen.seg = now.text
+          if (r.pos !== seen.pos) {
+            seen.pos = r.pos
+            setKaraoke({ id: bot.id, pos: r.pos })
+          }
+        }
+      }
+      raf = requestAnimationFrame(loop)
+    }
+    raf = requestAnimationFrame(loop)
+    return () => cancelAnimationFrame(raf)
+  }, [phase])
 
   // Губы Анны следуют за громкостью её голоса.
   useEffect(() => {
@@ -691,7 +720,7 @@ export default function Voice({
           ) : (
             <div key={it.id} className={`line teacher${it.id === lastBot ? ' last' : ''}`}>
               {it.text ? (
-                <Said text={it.text} />
+                <Said text={it.text} upTo={phase === 'speaking' && karaoke?.id === it.id ? karaoke.pos : undefined} />
               ) : (
                 <span className="typing" aria-label="Анна думает">
                   <span />
