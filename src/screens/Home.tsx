@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Picture } from '../components/Board'
 import Face from '../components/Face'
 import Icon from '../components/Icon'
+import { DIALOGUES, type Dialogue } from '../data/dialogues'
 import { SCENES } from '../data/scenes'
+import Listening from './Listening'
 import { TOPICS, type Topic } from '../data/topics'
 import { DAILY_GOAL_MIN, lastWeek, loadActivity, minutesOn, streak } from '../lib/activity'
 import { readAloud } from '../lib/readAloud'
@@ -42,6 +44,7 @@ export default function Home({
   const [progress, setProgress] = useState(loadProgress)
   const [now, setNow] = useState(() => new Date())
   const [words, setWords] = useState(loadWords)
+  const [dialogue, setDialogue] = useState<Dialogue | null>(null)
 
   useEffect(() => {
     if (!active) return
@@ -97,6 +100,8 @@ export default function Home({
   const week = lastWeek(activity, now)
 
   const goal = Math.min(100, Math.round((today / DAILY_GOAL_MIN) * 100))
+
+  if (dialogue) return <Listening dialogue={dialogue} onClose={() => setDialogue(null)} />
 
   return (
     <div className="home">
@@ -312,6 +317,26 @@ export default function Home({
             <button type="button" className="topic" onClick={() => onTalk(s)}>
               <Icon name={s.icon} size={20} />
               <span>{s.ru}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <h2 className="home-h2">Тренировка на слух</h2>
+      <p className="hint">Короткие диалоги: послушайте, можно медленнее, а текст откройте, только если не поняли.</p>
+      <ul className="topics">
+        {DIALOGUES.map((d) => (
+          <li key={d.id}>
+            <button
+              type="button"
+              className="topic"
+              onClick={() => {
+                setDialogue(d)
+                readAloud(d.lines[0].en)
+              }}
+            >
+              <Icon name={d.icon} size={20} />
+              <span>{d.ru}</span>
             </button>
           </li>
         ))}

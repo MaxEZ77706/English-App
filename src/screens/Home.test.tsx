@@ -126,3 +126,12 @@ test('a role-play scene starts the voice lesson with that scene', () => {
   act(() => btn(el, 'В кафе').click())
   expect(onTalk.mock.calls[0][0]).toMatchObject({ id: 'scene-cafe', scene: { role: 'a friendly waiter' } })
 })
+
+test('a listening dialogue opens with its first line playing; «Закончить» returns home', () => {
+  const { el } = mount()
+  act(() => btn(el, 'Заказ в кафе').click())
+  expect(el.textContent).toContain('Реплика 1 из')
+  expect(readAloud).toHaveBeenLastCalledWith('Good morning! What would you like?')
+  act(() => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Закончить'))!.click())
+  expect(el.textContent).toContain('Тренировка на слух')
+})

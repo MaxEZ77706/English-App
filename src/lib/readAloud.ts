@@ -8,7 +8,7 @@ import { fetchTts } from './voice'
 
 type Deps = {
   createContext(): AudioContext
-  fetchTts(text: string, signal: AbortSignal, lang: Lang): Promise<ArrayBuffer>
+  fetchTts(text: string, signal: AbortSignal, lang: Lang, slow?: boolean): Promise<ArrayBuffer>
   fallback(text: string): void
 }
 
@@ -21,18 +21,19 @@ export function createReader(deps: Deps) {
   let current = ''
   let fellBack = false
 
-  const fetchCached = async (text: string, signal: AbortSignal, lang: Lang) => {
-    const key = `${lang}:${text}`
+  const fetchCached = async (text: string, signal: AbortSignal, lang: Lang, slow?: boolean) => {
+    const key = `${lang}:${slow ? 'slow:' : ''}${text}`
     let buf = cache.get(key)
     if (!buf) {
-      buf = await deps.fetchTts(text, signal, lang)
+      buf = slow ? await deps.fetchTts(text, signal, lang, true) : await deps.fetchTts(text, signal, lang)
       if (cache.size >= CACHE_SIZE) cache.delete(cache.keys().next().value!)
       cache.set(key, buf)
     }
     return buf.slice(0) // decodeAudioData портит переданный буфер, отдаём копию
   }
 
-  return function readAloud(text: string) {
+  // slow — медленнее, для тренировки на слух.
+  return function readAloud(text: string, opts?: { slow?: boolean }) {
     current = text
     fellBack = false
     try {
@@ -45,7 +46,7 @@ export function createReader(deps: Deps) {
         deps.fallback(current)
       })
       player.stop()
-      player.say(text)
+      player.say(text, opts)
     } catch {
       deps.fallback(text)
     }
@@ -54,6 +55,6 @@ export function createReader(deps: Deps) {
 
 export const readAloud = createReader({
   createContext: () => new AudioContext(),
-  fetchTts: (text, signal, lang) => fetchTts(text, signal, lang),
+  fetchTts: (text, signal, lang, slow) => fetchTts(text, signal, lang, undefined, slow),
   fallback: (text) => speak(text),
 })
