@@ -3,7 +3,7 @@
 const APP = 'english-mom'
 const VERSION = 1
 // Всё, что приложение хранит в памяти телефона.
-export const BACKUP_KEYS = ['profile', 'words', 'chat', 'topics', 'lessons', 'activity', 'seeded'] as const
+export const BACKUP_KEYS = ['profile', 'words', 'chat', 'topics', 'lessons', 'activity', 'seeded', 'mistakes'] as const
 const LEVELS = ['A1', 'A2', 'B1', 'B2']
 
 export type RestoreResult = { ok: true } | { ok: false; error: string }

@@ -52,6 +52,7 @@ test('send -> bot reply, correction, word chip, persisted', async () => {
   expect(el.textContent).toContain('Лучше сказать')
   expect(el.textContent).toContain('I like cooking.')
   expect(JSON.parse(localStorage.getItem('chat')!)).toHaveLength(2)
+  expect(JSON.parse(localStorage.getItem('mistakes')!)[0]).toMatchObject({ said: 'I like cook', fixed: 'I like cooking.' })
   const chip = [...el.querySelectorAll('.chip')].find((c) => c.textContent?.includes('+ cook'))!
   act(() => (chip as HTMLElement).click())
   expect(el.textContent).toContain('cook в словаре')

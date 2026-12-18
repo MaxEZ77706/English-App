@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { LEVEL_WORDS } from '../data/words'
 import { readAloud } from '../lib/readAloud'
 import { addWordChecked, GENERAL_TOPIC, isSeeded, loadWords, markSeeded, saveWords, STORAGE_FULL, topicOf } from '../lib/storage'
+import { dueMistakes, loadMistakes, reviewMistake, type Mistake } from '../lib/mistakes'
 import { dueWords, review } from '../lib/srs'
 import type { Profile, Word } from '../lib/types'
 
@@ -65,6 +66,81 @@ function sectionsOf(words: Word[]): { name: string; count: number }[] {
     .map((name) => ({ name, count: count.get(name)! }))
 }
 
+// Повторение «Моих ошибок»: неправильная фраза → вспомнить, как правильно → показать ответ.
+function MistakeReview({ queue, onDone, say }: { queue: Mistake[]; onDone: () => void; say: (t: string) => void }) {
+  const [index, setIndex] = useState(0)
+  const [revealed, setRevealed] = useState(false)
+  const [remembered, setRemembered] = useState(0)
+  if (index >= queue.length) {
+    return (
+      <div className="screen stack">
+        <h1>Готово</h1>
+        <p className="summary">
+          Помню: {remembered}, повторить ещё: {queue.length - remembered}
+        </p>
+        <button type="button" className="btn" onClick={onDone}>
+          Готово
+        </button>
+      </div>
+    )
+  }
+  const m = queue[index]
+  const answer = (ok: boolean) => {
+    reviewMistake(m.id, ok)
+    setRemembered(remembered + (ok ? 1 : 0))
+    setRevealed(false)
+    setIndex(index + 1)
+  }
+  return (
+    <div className="screen review">
+      <div className="review-head">
+        <button type="button" className="back" onClick={onDone}>
+          <Icon name="close" size={20} />
+          Закончить
+        </button>
+        <span className="review-count">
+          Фраза {index + 1} из {queue.length}
+        </span>
+      </div>
+      <div className="flash">
+        <div className="flash-hint">Как сказать правильно?</div>
+        <div className="flash-said" lang="en">
+          <del>{m.said}</del>
+        </div>
+        <div className="flash-line" />
+        {revealed ? (
+          <>
+            <div className="flash-word" lang="en">
+              {m.fixed}
+            </div>
+            <button type="button" className="listen" onClick={() => say(m.fixed)}>
+              <Icon name="speaker" size={22} />
+              Прослушать
+            </button>
+            {m.explanation && <div className="flash-tr">{m.explanation}</div>}
+          </>
+        ) : (
+          <div className="flash-hint">Скажите вслух, как правильно, потом проверьте себя</div>
+        )}
+      </div>
+      {revealed ? (
+        <div className="answers">
+          <button type="button" className="btn secondary" onClick={() => answer(false)}>
+            Не помню
+          </button>
+          <button type="button" className="btn" onClick={() => answer(true)}>
+            Помню
+          </button>
+        </div>
+      ) : (
+        <button type="button" className="btn" onClick={() => setRevealed(true)}>
+          Показать
+        </button>
+      )}
+    </div>
+  )
+}
+
 interface Session {
   queue: Word[]
   index: number
@@ -84,10 +160,15 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
   const [notice, setNotice] = useState<string | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [picked, setPicked] = useState<string | null>(null) // null — «Все»
+  const [mistakes, setMistakes] = useState(loadMistakes)
+  const [mQueue, setMQueue] = useState<Mistake[] | null>(null)
 
   useEffect(() => {
-    if (active) setWords(loadWords())
+    if (!active) return
+    setWords(loadWords())
+    setMistakes(loadMistakes())
   }, [active])
+  const dueM = dueMistakes(mistakes, Date.now())
 
   const sections = sectionsOf(words)
   // Если в выбранной теме не осталось слов, показываем всё.
@@ -170,6 +251,19 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
       revealed: false,
       remembered: session.remembered + (ok ? 1 : 0),
     })
+  }
+
+  if (mQueue) {
+    return (
+      <MistakeReview
+        queue={mQueue}
+        say={say}
+        onDone={() => {
+          setMQueue(null)
+          setMistakes(loadMistakes())
+        }}
+      />
+    )
   }
 
   if (session) {
@@ -269,6 +363,22 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
         </button>
         {due.length === 0 && <p className="hint dict-done">На сегодня всё повторено</p>}
       </div>
+
+      {mistakes.length > 0 && (
+        <div>
+          <button
+            type="button"
+            className="btn secondary"
+            disabled={dueM.length === 0}
+            onClick={() => setMQueue(shuffle(dueM).slice(0, SESSION_SIZE))}
+          >
+            Мои ошибки ({Math.min(dueM.length, SESSION_SIZE)})
+          </button>
+          <p className="hint dict-done">
+            {dueM.length === 0 ? 'Ошибки на сегодня повторены' : 'Фразы, которые Анна исправила. Повторите правильный вариант.'}
+          </p>
+        </div>
+      )}
 
       <input
         type="text"

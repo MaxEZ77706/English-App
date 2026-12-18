@@ -224,3 +224,28 @@ test('a word added inside a section gets that topic', () => {
   act(() => (el.querySelector('form.add-form') as HTMLFormElement).requestSubmit())
   expect(loadWords().find((w) => w.word === 'sun')?.topic).toBeUndefined()
 })
+
+test('«Мои ошибки» shows the wrong phrase, then the right one, and moves it like a card', () => {
+  localStorage.setItem('seeded', 'true')
+  localStorage.setItem(
+    'mistakes',
+    JSON.stringify([{ id: 'm1', said: 'I likes coffee', fixed: 'I like coffee.', explanation: 'После I — like.', box: 1, due: 0 }]),
+  )
+  const { el } = mount()
+  click(btn(el, 'Мои ошибки (1)'))
+  expect(el.textContent).toContain('I likes coffee')
+  expect(el.textContent).toContain('Как сказать правильно?')
+  expect(el.textContent).not.toContain('I like coffee.')
+  click(btn(el, 'Показать'))
+  expect(el.textContent).toContain('I like coffee.')
+  expect(el.textContent).toContain('После I — like.')
+  click(btn(el, 'Помню'))
+  expect(JSON.parse(localStorage.getItem('mistakes')!)[0].box).toBe(2)
+  expect(el.textContent).toContain('Готово')
+})
+
+test('no «Мои ошибки» button until there are mistakes', () => {
+  localStorage.setItem('seeded', 'true')
+  const { el } = mount()
+  expect(btn(el, 'Мои ошибки')).toBeUndefined()
+})

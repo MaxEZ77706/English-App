@@ -185,6 +185,11 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .fix-label, .correction-label { font-size: 17px; font-weight: 700; color: var(--ok); }
 .fix-text, .correction-fixed { margin: 2px 0; font-size: 19px; line-height: 27px; font-weight: 700; color: var(--text); }
 .fix-why, .correction-why { font-size: 17px; line-height: 23px; }
+.flash-said { font-size: 20px; line-height: 28px; color: var(--muted); text-align: center; }
+.lesson-summary { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; font-size: 18px; line-height: 25px; }
+.lesson-summary h2 { margin: 0; font-size: 21px; }
+.lesson-summary p { margin: 0; }
+.sum-said { font-size: 17px; color: var(--muted); }
 .unsure { margin-top: 8px; padding: 12px 16px; max-width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
 .unsure-label { font-size: 17px; line-height: 23px; color: var(--muted); }
 .unsure-words { display: flex; flex-wrap: wrap; gap: 8px; }

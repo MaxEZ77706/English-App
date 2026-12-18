@@ -10,6 +10,7 @@ import { readAloud } from '../lib/readAloud'
 import { canListen, listen } from '../lib/speech'
 import { addTopicWords, addWordChecked, loadChat, loadTopics, loadWords, saveChat, STORAGE_FULL } from '../lib/storage'
 import type { ChatMsg, Profile } from '../lib/types'
+import { addMistake } from '../lib/mistakes'
 
 const ERRORS: Record<ChatError, string> = {
   limit: 'На сегодня лимит сообщений исчерпан, приходите завтра',
@@ -68,6 +69,8 @@ export default function Chat({
       const r = await sendChat(profile, history)
       if (g !== genRef.current) return
       update([...history, { role: 'assistant', text: r.reply, correction: r.correction, newWords: r.newWords }])
+      const said = history.at(-1)
+      if (r.correction && said?.role === 'user' && !said.hidden) addMistake(said.text, r.correction.fixed, r.correction.explanation)
     } catch (e) {
       if (g !== genRef.current) return
       const m = e instanceof Error ? e.message : 'server'

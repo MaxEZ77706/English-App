@@ -766,3 +766,23 @@ test('a course lesson warms up with words from earlier lessons and says so', asy
   expect(opener).toContain('«магазин» (shop)')
   expect(opener).toContain('earlier lessons')
 })
+
+test('after the lesson a short summary shows what went well and one correction, which is saved to «Мои ошибки»', async () => {
+  localStorage.clear()
+  talkReplies = [['Hello! What do you like?'], ['Nice! ', 'And what else?']]
+  stubServer(JSON.stringify({ correction: { fixed: 'I like coffee.', explanation: 'После I — like.' } }))
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  f.finishSpeech()
+  await wait(350)
+  act(() => f.scribe().onCommitted('I likes coffee'))
+  await flush()
+  click(el, 'Закончить')
+  const card = el.querySelector('.lesson-summary')!
+  expect(card.textContent).toContain('Итог урока')
+  expect(card.textContent).toContain('Фраз по-английски: 1, без ошибок: 0')
+  expect(card.textContent).toContain('I like coffee.')
+  expect(JSON.parse(localStorage.getItem('mistakes')!)[0]).toMatchObject({ said: 'I likes coffee', fixed: 'I like coffee.' })
+})

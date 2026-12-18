@@ -7,6 +7,8 @@ import { fetchTopicWords } from '../lib/api'
 import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, type Mood, type Correction, type Recall, type TopicWord } from '../lib/prompt'
 import { lessonTopicName, type Lesson } from '../data/lessons'
 import { reviewWords, saveResult, starsFor } from '../lib/lessons'
+import { addMistake } from '../lib/mistakes'
+import { lessonSummary, type Summary } from '../lib/summary'
 import { addTopicWords, loadWords, saveWords } from '../lib/storage'
 import { review, warmupWords } from '../lib/srs'
 import { markEnglish } from '../lib/teacher/lang'
@@ -138,6 +140,7 @@ export default function Voice({
   const [phase, setPhase] = useState<Phase>('idle')
   const [interim, setInterim] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
+  const [summary, setSummary] = useState<Summary | null>(null)
   const beginner = profile.level === 'A1' || profile.level === 'A2'
   const [showTr, setShowTr] = useState(beginner)
   const [tr, setTr] = useState<Record<number, string>>({})
@@ -324,6 +327,9 @@ export default function Voice({
     let msg = message
     if (wasRunning) {
       dropEmptyBot()
+      const words = wordsRef.current?.words ?? []
+      const texts = itemsRef.current.filter((it) => it.role === 'assistant').map((it) => it.text)
+      setSummary(lessonSummary(itemsRef.current, words.length ? heardWords(words, texts).size : 0))
       const secs = startedAtRef.current > 0 ? (Date.now() - startedAtRef.current) / 1000 : 0
       if (secs > 0) addPractice(secs)
       const l = lessonRef.current
@@ -418,7 +424,10 @@ export default function Voice({
     if (text !== null) {
       // Проверка идёт параллельно и не задерживает ответ.
       checkPhrase(profile, text).then(
-        (c) => patch(userItem.id, { correction: c }),
+        (c) => {
+          patch(userItem.id, { correction: c })
+          if (c) addMistake(text, c.fixed, c.explanation)
+        },
         () => patch(userItem.id, { correction: null }),
       )
     }
@@ -489,6 +498,7 @@ export default function Voice({
 
   async function start() {
     setNotice(null)
+    setSummary(null)
     runningRef.current = true
     const session = ++sessionRef.current
     const stale = () => session !== sessionRef.current
@@ -671,6 +681,7 @@ export default function Voice({
     if (items.length > 0 && !window.confirm('Начать новый урок? Этот разговор исчезнет с экрана.')) return
     resetConversation()
     setNotice(null)
+    setSummary(null)
     recordedRef.current = false
   }
 
@@ -808,6 +819,32 @@ export default function Voice({
               )}
             </div>
           ),
+        )}
+        {!running && summary && (
+          <section className="lesson-summary" aria-label="Итог урока">
+            <h2>Итог урока</h2>
+            <p>
+              Фраз по-английски: {summary.phrases}, без ошибок: {summary.clean}.
+            </p>
+            {summary.words > 0 && <p>Новых слов прозвучало: {summary.words}.</p>}
+            {summary.main ? (
+              <>
+                <div className="fix">
+                  <div className="fix-label">Запомните</div>
+                  <div className="sum-said">
+                    <del>{summary.main.said}</del>
+                  </div>
+                  <div className="fix-text" lang="en">
+                    {summary.main.fixed}
+                  </div>
+                  <div className="fix-why">{summary.main.explanation}</div>
+                </div>
+                <p className="hint">Исправленные фразы сохранены в словаре, в разделе «Мои ошибки».</p>
+              </>
+            ) : (
+              summary.phrases > 0 && <p>Ошибок не было. Отлично.</p>
+            )}
+          </section>
         )}
         {phase === 'listening' && interim && (
           <div className="line me interim">
