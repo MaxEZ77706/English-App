@@ -94,8 +94,11 @@ function wordsFor(deps: VoiceDeps, profile: Profile, topic: string): Promise<Top
 const hasEnglish = (text: string) => markEnglish(text).some((p) => p.en)
 
 // Фраза ученика: если есть исправление — лишнее зачёркнуто красным, нужное подсвечено зелёным.
+// Фраза целиком по-русски — это просьба перевести, а не ошибка: её не зачёркиваем.
+const allRussian = (text: string) => !/[a-z]/i.test(text)
+
 function Mine({ text, correction }: { text: string; correction?: Correction | null }) {
-  if (!correction) return <>{text}</>
+  if (!correction || allRussian(text)) return <>{text}</>
   return (
     <>
       {wordDiff(text, correction.fixed).map((p, i) => (
@@ -754,7 +757,7 @@ export default function Voice({
               </div>
               {it.correction && (
                 <div className="fix">
-                  <div className="fix-label">Лучше сказать</div>
+                  <div className="fix-label">{allRussian(it.text) ? 'По-английски' : 'Лучше сказать'}</div>
                   <div className="fix-text" lang="en">
                     {it.correction.fixed}
                   </div>

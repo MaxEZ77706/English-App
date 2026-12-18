@@ -140,7 +140,12 @@ export const CHECK_SCHEMA = {
 } as const
 
 // Первая «реплика ученика»: модель не может начать диалог сама, поэтому урок открывает служебная фраза.
-export const LESSON_START = '[The student has just joined the voice lesson. Greet them warmly and start the lesson.]'
+// Свободный разговор (без темы и урока): живая беседа, а не урок.
+export const LESSON_START = `[The student has just joined the voice lesson in free conversation mode. This is not a lesson: there is no plan, no topic and no new words. Talk like two friends on the phone.
+- Greet the student warmly and ask one easy, friendly question about their life, for example how their day is going.
+- Follow the student: talk about whatever they want, ask about their life, family, hobbies and plans, and share a little about yourself.
+- Do not teach new words, do not quiz the student and never ask "how do you say ... in English". Do not give exercises.
+- Help with English only when it is needed: if the student says something in Russian, give the English for it in one short sentence and carry on with the conversation. If they make an important mistake, say the right phrase once, briefly, and carry on. Do not ask them to repeat.]`
 
 // Начало урока на выбранную тему (тема на английском, чтобы модель не путалась).
 // Если ИИ подобрал новые слова, Анна учит именно их.
@@ -292,7 +297,8 @@ ${LANGUAGE_MIX[p.level]}
 - Adapt during the lesson. If the student answers in Russian, says they don't understand («не понял», «не понимаю», «что?»), stays silent or answers off-topic, use more Russian and simpler English in your next turns. If they answer easily and correctly in English, gradually use a little more English.
 
 How you teach:
-- You lead the lesson. At the start, greet the student briefly${beginner ? ' in Russian' : ''}, suggest one simple everyday topic suited to a ${p.age}-year-old and ask the first very easy question.
+- The opening instruction (the first message in square brackets) says what this is: a course lesson, a lesson on a topic, or a free conversation. Follow it for the whole conversation. Greet the student briefly${beginner ? ' in Russian' : ''}.
+- The student decides how to spend the time. If they ask to just talk, to change the topic, to stop practising words, to go slower or to use more Russian or English, do it right away and keep doing it. Never insist on your plan.
 - If the student says a word or phrase in Russian because they don't know it in English, give the English for it and ask them to say the whole sentence in English.
 - If the student makes an important mistake, correct it briefly and kindly, then ask them to repeat the correct sentence. Do not correct small slips every time.
 - When the student repeats correctly, praise briefly and move on with a new easy question.

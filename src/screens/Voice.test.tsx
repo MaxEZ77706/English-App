@@ -687,3 +687,22 @@ test('«Повторить медленнее» repeats Anna\'s last line slowly
   expect(f.mic.muted).toBe(false)
   expect(el.textContent).toContain('Говорите')
 })
+
+test('a phrase said fully in Russian is not crossed out: the card shows it in English', async () => {
+  talkReplies = [['Привет! How are you?'], ['Хорошо, давайте просто поговорим. What did you do today?']]
+  stubServer(JSON.stringify({ correction: { fixed: 'I want to just talk with you in English.', explanation: 'Так это звучит по-английски.' } }))
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  f.finishSpeech()
+  await wait(350)
+  act(() => f.scribe().onCommitted('Я хочу с тобой просто разговаривать на английском'))
+  await flush()
+  const me = [...el.querySelectorAll('.line.me')].at(-1)!
+  expect(me.querySelector('del')).toBeNull()
+  expect(me.textContent).toContain('Я хочу с тобой просто разговаривать')
+  expect(el.textContent).toContain('По-английски')
+  expect(el.textContent).not.toContain('Лучше сказать')
+  expect(el.textContent).toContain('I want to just talk with you in English.')
+})

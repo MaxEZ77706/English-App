@@ -79,7 +79,7 @@ describe('buildVoicePrompt', () => {
     const a1 = buildVoicePrompt({ age: 60, level: 'A1' })
     expect(a1).toContain('Speak mostly Russian')
     expect(a1).toContain('at most 2 short sentences')
-    expect(a1).toContain('greet the student briefly in Russian')
+    expect(a1).toContain('Greet the student briefly in Russian')
     expect(buildVoicePrompt({ age: 60, level: 'A2' })).toContain('about half Russian, half English')
     expect(buildVoicePrompt({ age: 60, level: 'A2' })).toContain('You are Anna')
   })
@@ -87,9 +87,25 @@ describe('buildVoicePrompt', () => {
     const b2 = buildVoicePrompt({ age: 40, level: 'B2' })
     expect(b2).toContain('Speak natural English')
     expect(b2).not.toContain('Speak mostly Russian')
-    expect(b2).not.toContain('greet the student briefly in Russian')
+    expect(b2).not.toContain('Greet the student briefly in Russian')
     for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
       expect(buildVoicePrompt({ age: 60, level })).toContain('use more Russian and simpler English')
+    }
+  })
+})
+
+describe('free conversation', () => {
+  it('the opener of a lesson without a topic is a real conversation, not a lesson', () => {
+    expect(LESSON_START).toContain('free conversation')
+    expect(LESSON_START).toContain('Do not teach new words')
+    expect(LESSON_START).toContain('how do you say')
+    expect(lessonStart()).toBe(LESSON_START)
+  })
+  it('Anna does what the student asks about the conversation itself', () => {
+    for (const level of ['A1', 'A2', 'B1', 'B2'] as const) {
+      const p = buildVoicePrompt({ age: 64, level })
+      expect(p).toContain('just talk')
+      expect(p).toContain('opening instruction')
     }
   })
 })
