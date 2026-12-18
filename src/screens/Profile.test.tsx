@@ -80,3 +80,24 @@ test('«Добавить в календарь» downloads a daily event at the 
   expect(ics).toContain('RRULE:FREQ=DAILY')
   expect(ics).toMatch(/DTSTART:\d{8}T190000/)
 })
+
+test('«Отправить отчёт» shares a short weekly summary, or copies it when sharing is not possible', async () => {
+  localStorage.setItem('words', JSON.stringify([{ id: '1', word: 'bread', translation: 'хлеб', box: 5, due: 0 }]))
+  const share = vi.fn(async () => {})
+  Object.defineProperty(navigator, 'share', { value: share, configurable: true })
+  const el = mount()
+  await act(async () => button(el, 'Отправить отчёт').click())
+  await wait()
+  const sent = (share.mock.calls[0] as unknown as [ShareData])[0]
+  expect(sent.text).toContain('Английский с Анной')
+  expect(sent.text).toContain('В словаре 1 слово')
+
+  // Без «Поделиться» отчёт копируется, и мы говорим, что делать дальше.
+  Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })
+  const writeText = vi.fn(async () => {})
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  await act(async () => button(el, 'Отправить отчёт').click())
+  await wait()
+  expect(writeText).toHaveBeenCalled()
+  expect(el.textContent).toContain('Отчёт скопирован')
+})

@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react'
 import { backupFileName, makeBackup, restoreBackup } from '../lib/backup'
+import { loadActivity } from '../lib/activity'
+import { loadProgress } from '../lib/lessons'
 import { reminderIcs } from '../lib/reminder'
+import { weeklyReport } from '../lib/report'
+import { loadWords } from '../lib/storage'
 import type { Profile as ProfileData } from '../lib/types'
 import Onboarding from './Onboarding'
 
@@ -38,11 +42,31 @@ async function saveCopy() {
   download(name, text, 'application/json')
 }
 
+// Отчёт уходит через «Поделиться» (мессенджер); если так нельзя — копируем, чтобы вставить в сообщение.
+async function sendReport(): Promise<'shared' | 'copied' | 'failed'> {
+  const text = weeklyReport({ activity: loadActivity(), progress: loadProgress(), words: loadWords() })
+  if (navigator.share) {
+    try {
+      await navigator.share({ text })
+      return 'shared'
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'shared' // передумали отправлять
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text)
+    return 'copied'
+  } catch {
+    return 'failed'
+  }
+}
+
 export default function Profile({ profile, onSave, onRestored }: Props) {
   const [saved, setSaved] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const [time, setTime] = useState('19:00')
   const [calendarAdded, setCalendarAdded] = useState(false)
+  const [reportState, setReportState] = useState<'shared' | 'copied' | 'failed' | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
   async function restore(file: File | undefined) {
@@ -95,6 +119,24 @@ export default function Profile({ profile, onSave, onRestored }: Props) {
         {calendarAdded && (
           <p className="hint" role="status">
             Если телефон спросит, нажмите «Добавить» — напоминание появится в календаре.
+          </p>
+        )}
+      </section>
+
+      <section className="screen stack profile-section">
+        <h2>Отчёт для близких</h2>
+        <p className="hint">Короткая сводка за неделю: сколько дней занимались, сколько уроков и слов. Её можно отправить в мессенджер.</p>
+        <button type="button" className="btn secondary" onClick={() => void sendReport().then(setReportState)}>
+          Отправить отчёт
+        </button>
+        {reportState === 'copied' && (
+          <p className="hint" role="status">
+            Отчёт скопирован. Откройте мессенджер, нажмите на поле сообщения и выберите «Вставить».
+          </p>
+        )}
+        {reportState === 'failed' && (
+          <p className="error" role="alert">
+            Не получилось отправить отчёт с этого телефона.
           </p>
         )}
       </section>
