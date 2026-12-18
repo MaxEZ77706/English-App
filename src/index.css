@@ -192,6 +192,9 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .listen-options .btn.right { color: var(--ok); border-color: var(--ok); background: var(--ok-soft); }
 .listen-options .btn.wrong { color: #b3261e; border-color: #b3261e; }
 .listen-result { margin: 0; font-size: 18px; text-align: center; }
+.flash-heard { margin: 0; font-size: 19px; font-weight: 600; text-align: center; }
+.flash-heard.ok { color: var(--ok); }
+.flash-heard.no { color: var(--muted); }
 .lesson-summary { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; font-size: 18px; line-height: 25px; }
 .lesson-summary h2 { margin: 0; font-size: 21px; }
 .lesson-summary p { margin: 0; }

@@ -2,6 +2,7 @@ import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
 import { LEVEL_WORDS } from '../data/words'
 import { readAloud } from '../lib/readAloud'
+import { canListen, listen } from '../lib/speech'
 import { addWordChecked, GENERAL_TOPIC, isSeeded, loadWords, markSeeded, saveWords, STORAGE_FULL, topicOf } from '../lib/storage'
 import { dueMistakes, loadMistakes, reviewMistake, type Mistake } from '../lib/mistakes'
 import { dueWords, review } from '../lib/srs'
@@ -146,7 +147,12 @@ interface Session {
   index: number
   revealed: boolean
   remembered: number
+  heard?: { text: string; ok: boolean } | null // что распознано, когда слово сказали вслух
 }
+
+// Хорошо знакомое слово спрашиваем наоборот: по-русски → сказать по-английски вслух.
+const REVERSE_BOX = 3
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
 export default function Dictionary({ profile, active }: { profile: Profile; active: boolean }) {
   const say = (text: string) => readAloud(text)
@@ -249,7 +255,22 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
       ...session,
       index: session.index + 1,
       revealed: false,
+      heard: null,
       remembered: session.remembered + (ok ? 1 : 0),
+    })
+  }
+
+  async function speakAnswer(card: Word) {
+    let text = ''
+    try {
+      text = await listen()
+    } catch {
+      text = ''
+    }
+    setSession((s) => {
+      if (!s || s.queue[s.index]?.id !== card.id) return s
+      const ok = !!text && ` ${norm(text)} `.includes(` ${norm(card.word)} `)
+      return { ...s, revealed: true, heard: { text, ok } }
     })
   }
 
@@ -282,6 +303,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
       )
     }
     const card = session.queue[session.index]
+    const reverse = card.box >= REVERSE_BOX
     return (
       <div className="screen review">
         <div className="review-head">
@@ -296,21 +318,52 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
         <div className="review-bar" aria-hidden="true">
           <span style={{ width: `${Math.round(((session.index + 1) / total) * 100)}%` }} />
         </div>
-        <div className="flash">
-          <div className="flash-word" lang="en">
-            {card.word}
+        {reverse ? (
+          <div className="flash">
+            <div className="flash-word">{card.translation}</div>
+            {!session.revealed && canListen() && (
+              <button type="button" className="listen" onClick={() => void speakAnswer(card)}>
+                <Icon name="mic" size={22} />
+                Сказать вслух
+              </button>
+            )}
+            <div className="flash-line" />
+            {session.heard && (
+              <p className={`flash-heard ${session.heard.ok ? 'ok' : 'no'}`} role="status">
+                {session.heard.ok ? 'Верно' : session.heard.text ? `Услышала: «${session.heard.text}»` : 'Не расслышала'}
+              </p>
+            )}
+            {session.revealed ? (
+              <>
+                <div className="flash-tr" lang="en">
+                  {card.word}
+                </div>
+                <button type="button" className="listen" onClick={() => say(card.word)}>
+                  <Icon name="speaker" size={22} />
+                  Прослушать
+                </button>
+              </>
+            ) : (
+              <div className="flash-hint">Скажите это по-английски вслух</div>
+            )}
           </div>
-          <button type="button" className="listen" onClick={() => say(card.word)}>
-            <Icon name="speaker" size={22} />
-            Прослушать
-          </button>
-          <div className="flash-line" />
-          {session.revealed ? (
-            <div className="flash-tr">{card.translation}</div>
-          ) : (
-            <div className="flash-hint">Вспомните, как это по-русски</div>
-          )}
-        </div>
+        ) : (
+          <div className="flash">
+            <div className="flash-word" lang="en">
+              {card.word}
+            </div>
+            <button type="button" className="listen" onClick={() => say(card.word)}>
+              <Icon name="speaker" size={22} />
+              Прослушать
+            </button>
+            <div className="flash-line" />
+            {session.revealed ? (
+              <div className="flash-tr">{card.translation}</div>
+            ) : (
+              <div className="flash-hint">Вспомните, как это по-русски</div>
+            )}
+          </div>
+        )}
         {session.revealed ? (
           <div className="answers">
             <button type="button" className="btn secondary" onClick={() => answer(false)}>
@@ -322,7 +375,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
           </div>
         ) : (
           <button type="button" className="btn" onClick={() => setSession({ ...session, revealed: true })}>
-            Показать перевод
+            {reverse ? 'Показать ответ' : 'Показать перевод'}
           </button>
         )}
         {saveError && (

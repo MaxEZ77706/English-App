@@ -6,6 +6,9 @@ import { LEVEL_WORDS } from '../data/words'
 import { loadWords, saveWords } from '../lib/storage'
 import Dictionary from './Dictionary'
 
+const speech = vi.hoisted(() => ({ canListen: vi.fn(() => true), listen: vi.fn(async () => 'Bread') }))
+vi.mock('../lib/speech', () => ({ ...speech, speak: vi.fn() }))
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 const profile = { age: 60, level: 'A1' as const }
@@ -86,7 +89,7 @@ test('review flow updates boxes and shows summary', () => {
   const now = Date.now()
   saveWords([
     { id: 'a', word: 'apple', translation: 'яблоко', box: 2, due: now - 1000 },
-    { id: 'b', word: 'bread', translation: 'хлеб', box: 3, due: now - 1000 },
+    { id: 'b', word: 'bread', translation: 'хлеб', box: 2, due: now - 1000 },
     { id: 'c', word: 'milk', translation: 'молоко', box: 1, due: now + 86400000 },
   ])
   const { el } = mount()
@@ -108,7 +111,7 @@ test('review flow updates boxes and shows summary', () => {
     expect(box('apple')).toBe(3)
     expect(box('bread')).toBe(1)
   } else {
-    expect(box('bread')).toBe(4)
+    expect(box('bread')).toBe(3)
     expect(box('apple')).toBe(1)
   }
   click(btn(el, 'Готово'))
@@ -248,4 +251,30 @@ test('no «Мои ошибки» button until there are mistakes', () => {
   localStorage.setItem('seeded', 'true')
   const { el } = mount()
   expect(btn(el, 'Мои ошибки')).toBeUndefined()
+})
+
+test('a well-known word is asked the other way: Russian shown, the English word said aloud and checked', async () => {
+  localStorage.setItem('seeded', 'true')
+  saveWords([{ id: 'b', word: 'bread', translation: 'хлеб', box: 3, due: 0 }])
+  const { el } = mount()
+  click(btn(el, 'Повторить'))
+  expect(el.querySelector('.flash-word')!.textContent).toBe('хлеб')
+  expect(el.textContent).toContain('Скажите это по-английски')
+  expect(el.textContent).not.toContain('bread')
+  await act(async () => btn(el, 'Сказать вслух').click())
+  expect(el.textContent).toContain('Верно')
+  expect(el.textContent).toContain('bread')
+  click(btn(el, 'Помню'))
+  expect(loadWords()[0].box).toBe(4)
+})
+
+test('a wrong spoken answer shows what was heard and the right word', async () => {
+  speech.listen.mockResolvedValueOnce('butter')
+  localStorage.setItem('seeded', 'true')
+  saveWords([{ id: 'b', word: 'bread', translation: 'хлеб', box: 4, due: 0 }])
+  const { el } = mount()
+  click(btn(el, 'Повторить'))
+  await act(async () => btn(el, 'Сказать вслух').click())
+  expect(el.textContent).toContain('Услышала: «butter»')
+  expect(el.textContent).toContain('bread')
 })
