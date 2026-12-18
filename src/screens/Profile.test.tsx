@@ -101,3 +101,14 @@ test('«Отправить отчёт» shares a short weekly summary, or copies
   expect(writeText).toHaveBeenCalled()
   expect(el.textContent).toContain('Отчёт скопирован')
 })
+
+test('«Размер текста» enlarges the whole app and remembers the choice', () => {
+  const el = mount()
+  const large = [...el.querySelectorAll<HTMLInputElement>('input[name="text-size"]')].find((i) => i.value === 'large')!
+  act(() => large.click())
+  expect(localStorage.getItem('textSize')).toBe('large')
+  expect(document.documentElement.style.getPropertyValue('zoom')).toBe('1.15')
+  const normal = [...el.querySelectorAll<HTMLInputElement>('input[name="text-size"]')].find((i) => i.value === 'normal')!
+  act(() => normal.click())
+  expect(document.documentElement.style.getPropertyValue('zoom')).toBe('')
+})

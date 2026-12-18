@@ -4,6 +4,7 @@ import { loadActivity } from '../lib/activity'
 import { loadProgress } from '../lib/lessons'
 import { reminderIcs } from '../lib/reminder'
 import { weeklyReport } from '../lib/report'
+import { loadTextSize, saveTextSize, TEXT_SIZES } from '../lib/textSize'
 import { loadWords } from '../lib/storage'
 import type { Profile as ProfileData } from '../lib/types'
 import Onboarding from './Onboarding'
@@ -66,6 +67,7 @@ export default function Profile({ profile, onSave, onRestored }: Props) {
   const [restoreError, setRestoreError] = useState<string | null>(null)
   const [time, setTime] = useState('19:00')
   const [calendarAdded, setCalendarAdded] = useState(false)
+  const [textSize, setTextSize] = useState(loadTextSize)
   const [reportState, setReportState] = useState<'shared' | 'copied' | 'failed' | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -105,6 +107,28 @@ export default function Profile({ profile, onSave, onRestored }: Props) {
           <p role="status">Сохранено.</p>
         </div>
       )}
+
+      <section className="screen stack profile-section">
+        <h2>Размер текста</h2>
+        <fieldset>
+          <legend className="sr-only">Размер текста</legend>
+          {TEXT_SIZES.map((s) => (
+            <label className="radio" key={s.value}>
+              <input
+                type="radio"
+                name="text-size"
+                value={s.value}
+                checked={textSize === s.value}
+                onChange={() => {
+                  setTextSize(s.value)
+                  saveTextSize(s.value)
+                }}
+              />
+              <span>{s.label}</span>
+            </label>
+          ))}
+        </fieldset>
+      </section>
 
       <section className="screen stack profile-section">
         <h2>Напоминание</h2>

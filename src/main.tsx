@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { registerSW } from 'virtual:pwa-register'
+import { applyTextSize, loadTextSize } from './lib/textSize'
+
+applyTextSize(loadTextSize())
 
 // Приложение установлено на телефон и хранит свою копию. Как только на сайте появилась новая версия,
 // подтягиваем её и перезагружаемся. Проверяем при открытии и при каждом возвращении в приложение
