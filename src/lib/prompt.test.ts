@@ -211,7 +211,7 @@ describe('lesson plan', () => {
     expect(t).toContain("I'd like a coffee, please.")
     expect(t).toContain('You are a waiter.')
     expect(t).toContain('exactly 3 short questions')
-    expect(t).toContain('[[done N]]')
+    expect(t).toContain('[[done 2]]')
   })
   it('review lessons review old words', () => {
     expect(lessonPlan({ ...lesson, review: true }, [{ word: 'son', translation: 'сын' }])).toContain('Review these words the student learned earlier, one at a time: son (сын)')
@@ -229,5 +229,21 @@ describe('cleanDone', () => {
     expect(cleanDone('Great job. [').text).toBe('Great job. ')
     expect(cleanDone('Great job. [[do', true).text).toBe('Great job.')
     expect(cleanDone('a [b] c').text).toBe('a [b] c')
+  })
+})
+
+describe('cleanDone tolerance (review fixes)', () => {
+  it('hides a mark missing only its last bracket while streaming', () => {
+    expect(cleanDone('Great job. [[done 2]')).toEqual({ text: 'Great job.', score: 2 })
+    expect(cleanDone('Great job. [[done').text).toBe('Great job. ')
+  })
+  it('reads slightly-off marks and clamps the score', () => {
+    expect(cleanDone('Bye. [[done: 2]]', true)).toEqual({ text: 'Bye.', score: 2 })
+    expect(cleanDone('Bye. [[done 2/3]]', true)).toEqual({ text: 'Bye.', score: 2 })
+    expect(cleanDone('Bye. [[Done 4]]', true)).toEqual({ text: 'Bye.', score: 3 })
+    expect(cleanDone('Bye. [[done 1]', true)).toEqual({ text: 'Bye.', score: 1 })
+  })
+  it('drops an echoed example mark without a number', () => {
+    expect(cleanDone('Bye. [[done N]]', true).text).toBe('Bye.')
   })
 })

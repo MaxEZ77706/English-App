@@ -54,11 +54,11 @@ describe('progress', () => {
 describe('reviewWords', () => {
   const w = (word: string, topic?: string): Word => ({ id: word, word, translation: 'x', box: 1, due: 0, topic })
   it('takes words saved in the section lessons', () => {
-    const words = [w('hello', 'Знакомство'), w('son', 'Моя семья'), w('coffee', 'В кафе'), w('cat')]
+    const words = [w('hello', 'Урок 1 · Знакомство'), w('son', 'Урок 2 · Моя семья'), w('coffee', 'Урок 6 · В кафе'), w('doc', 'У врача'), w('cat')]
     expect(reviewWords(LESSONS[4], words).map((x) => x.word)).toEqual(['hello', 'son'])
   })
   it('final lesson takes two words from each section', () => {
-    const words = ['a', 'b', 'c'].map((x) => w(x, 'Знакомство')).concat(['d', 'e'].map((x) => w(x, 'У врача')))
+    const words = ['a', 'b', 'c'].map((x) => w(x, 'Урок 1 · Знакомство')).concat(['d', 'e'].map((x) => w(x, 'Урок 16 · У врача')), [w('free', 'У врача')])
     expect(reviewWords(LESSONS[19], words).map((x) => x.word)).toEqual(['b', 'c', 'd', 'e'])
   })
 })

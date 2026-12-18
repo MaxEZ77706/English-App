@@ -172,20 +172,30 @@ export function lessonPlan(
 6. Finish: praise the student and sum up the lesson in Russian in one sentence. At the very end of this last turn write the mark ${DONE_EXAMPLE} where N is the number of correct answers in the quick check (0-3). Write the mark only once, only at the end of the lesson. It is hidden from the student and is not read aloud.]`
 }
 
-const DONE_EXAMPLE = '[[done N]]'
-const DONE_RE = /\s*\[\[\s*done\s*([0-3])\s*\]\]/gi
+const DONE_EXAMPLE = '[[done 2]] (if 2 answers were correct)'
+// Метка терпима к мелким отклонениям модели: [[done: 2]], [[done 2/3]], [[Done 2]], одна закрывающая скобка.
+const DONE_RE = /\s*\[\[?\s*done\s*:?\s*(\d)[^\]\[]*\]\]?/gi
+// Что угодно, похожее на метку без числа (например, повторённый пример), просто убираем.
+const DONE_JUNK_RE = /\s*\[\[\s*done[^\]\[]*\]*/gi
 
 // Убирает метку окончания урока из текста Анны. Пока поток не закончился (final=false),
 // прячет и начатую, но ещё не закрытую метку в конце, чтобы её кусок не попал на экран и в озвучку.
 export function cleanDone(raw: string, final = false): { text: string; score: number | null } {
   let score: number | null = null
   let text = raw.replace(DONE_RE, (_, n: string) => {
-    score = Number(n)
+    score = Math.min(3, Number(n))
     return ''
   })
-  if (!final) text = text.replace(/\[(\[[^\]]{0,12})?$/, '')
-  else text = text.replace(/\s*\[\[[^\]]{0,12}$/, '')
-  return { text: score === null ? text : text.trimEnd(), score }
+  if (!final) text = text.replace(/\[(\[[^\]\[]{0,12}\]?)?$/, '')
+  text = text.replace(DONE_JUNK_RE, '')
+  if (final) text = text.replace(/\s*\[\[?[^\]\[]{0,12}$/, '')
+  return { text: score === null && !final ? text : text.trimEnd(), score }
+}
+
+// Продолжение урока после перерыва (экран погас, нажали «Закончить»): без повторного начала.
+export function lessonResume(lesson: { n: number }, words: { word: string; translation: string }[]): string {
+  const list = words.map((w) => `${w.word} (${w.translation})`).join(', ')
+  return `[The student is back after a short break. Continue lesson ${lesson.n} from where you stopped, following the same plan; do not greet again or start over.${list ? ` The lesson words are: ${list}.` : ''} Finish the lesson with the mark as planned.]`
 }
 
 // Начало чата на тему: Анна здоровается и сама начинает переписку.

@@ -4,8 +4,8 @@ import type { Topic } from '../data/topics'
 import { addPractice } from '../lib/activity'
 import { wordDiff } from '../lib/diff'
 import { fetchTopicWords } from '../lib/api'
-import { LESSON_MINUTES, SILENCE_SECONDS, cleanDone, lessonPlan, lessonStart, type Correction, type TopicWord } from '../lib/prompt'
-import type { Lesson } from '../data/lessons'
+import { LESSON_MINUTES, SILENCE_SECONDS, cleanDone, lessonPlan, lessonResume, lessonStart, type Correction, type TopicWord } from '../lib/prompt'
+import { lessonTopicName, type Lesson } from '../data/lessons'
 import { reviewWords, saveResult, starsFor } from '../lib/lessons'
 import { addTopicWords, loadWords } from '../lib/storage'
 import { markEnglish } from '../lib/teacher/lang'
@@ -124,7 +124,7 @@ export default function Voice({
 }) {
   // Урок по программе работает как тема: свои слова, доска и раздел в словаре.
   const topic: Topic | null = useMemo(
-    () => (lesson ? { id: `lesson-${lesson.id}`, ru: lesson.ru, en: lesson.en, icon: 'book', tone: 'blue' } : topicProp),
+    () => (lesson ? { id: `lesson-${lesson.id}`, ru: lessonTopicName(lesson), en: lesson.en, icon: 'book', tone: 'blue' } : topicProp),
     [lesson, topicProp],
   )
   const [items, setItems] = useState<Item[]>([])
@@ -140,7 +140,9 @@ export default function Voice({
   const lessonRef = useRef(lesson)
   const onLessonDoneRef = useRef(onLessonDone)
   const doneRef = useRef<number | null>(null) // результат проверки из метки Анны
-  const recordedRef = useRef(false) // урок уже засчитан в этом запуске
+  const recordedRef = useRef(false) // урок уже засчитан
+  const resumeRef = useRef(false) // этот запуск продолжает начатый урок
+  const lessonSecsRef = useRef(0) // сколько секунд уже шёл текущий урок (по всем запускам)
   // Слова этого урока; показываем, только пока выбрана та же тема.
   const [lessonWords, setLessonWords] = useState<{ topicId: string; words: TopicWord[] } | null>(null)
   const wordsRef = useRef<{ topicId: string; words: TopicWord[] } | null>(null)
@@ -277,9 +279,16 @@ export default function Voice({
       dropEmptyBot()
       const secs = startedAtRef.current > 0 ? (Date.now() - startedAtRef.current) / 1000 : 0
       if (secs > 0) addPractice(secs)
-      // Страховка: Анна не поставила метку, но урок по сути пройден — засчитываем на 1 звезду.
       const l = lessonRef.current
-      if (l && !recordedRef.current && secs >= MIN_LESSON_SECONDS && allWordsHeard()) msg = recordLesson(l, 1)
+      if (l && !recordedRef.current) {
+        lessonSecsRef.current += secs
+        let done: string | null = null
+        // Анна уже поставила метку (например, мама нажала «Закончить» во время прощания) — засчитываем по ней.
+        if (doneRef.current !== null) done = recordLesson(l, starsFor(doneRef.current))
+        // Страховка: метки нет, но урок по сути пройден — засчитываем на 1 звезду.
+        else if (lessonSecsRef.current >= MIN_LESSON_SECONDS && allWordsHeard()) done = recordLesson(l, 1)
+        if (done) msg = msg ? `${msg} ${done}` : done
+      }
     }
     startedAtRef.current = 0
     go('idle')
@@ -288,6 +297,7 @@ export default function Voice({
 
   function allWordsHeard(): boolean {
     const words = wordsRef.current?.words ?? []
+    if (words.length === 0) return false
     const texts = itemsRef.current.filter((it) => it.role === 'assistant').map((it) => it.text)
     return heardWords(words, texts).size === words.length
   }
@@ -327,7 +337,9 @@ export default function Voice({
         ? {
             id: nextId.current++,
             role: 'user',
-            text: lessonRef.current ? lessonPlan(lessonRef.current, teachRef.current) : lessonStart(topicRef.current?.en, teachRef.current),
+            text: lessonRef.current
+              ? (resumeRef.current ? lessonResume : lessonPlan)(lessonRef.current, teachRef.current)
+              : lessonStart(topicRef.current?.en, teachRef.current),
             hidden: true,
           }
         : { id: nextId.current++, role: 'user', text }
@@ -351,9 +363,9 @@ export default function Voice({
     abortRef.current = ctrl
     const player = playerRef.current
     if (!player) return
-    let buf = ''
     let raw = ''
     let shown = ''
+    let spoken = 0 // сколько символов показанного текста уже отдано в озвучку
     try {
       await talk(
         profile,
@@ -364,11 +376,12 @@ export default function Voice({
           // Метку окончания урока не показываем и не озвучиваем.
           const { text, score } = cleanDone(raw)
           if (score !== null) doneRef.current = score
-          const fresh = text.slice(shown.length)
           shown = text
+          spoken = Math.min(spoken, text.length)
           patch(botItem.id, { text: shown })
-          const { done, rest } = splitSentences(buf + fresh)
-          buf = rest
+          const tail = text.slice(spoken)
+          const { done, rest } = splitSentences(tail)
+          spoken += tail.length - rest.length
           for (const s of done) {
             player.say(s)
             go('speaking')
@@ -386,13 +399,13 @@ export default function Voice({
     const end = cleanDone(raw, true)
     if (end.score !== null) doneRef.current = end.score
     if (end.text !== shown) {
-      buf = end.text.slice(shown.length - buf.length)
       shown = end.text
       patch(botItem.id, { text: shown })
     }
     if (showTrRef.current) translate(botItem.id, shown)
-    if (buf.trim()) {
-      player.say(buf.trim())
+    const last = shown.slice(Math.min(spoken, shown.length)).trim()
+    if (last) {
+      player.say(last)
       go('speaking')
     }
     player.whenDone(() => {
@@ -421,10 +434,16 @@ export default function Voice({
     // Слова берём заново для нового урока или новой темы; при продолжении той же темы их не повторяем.
     const t = topicRef.current
     const l = lessonRef.current
+    // Пройденный урок, начатый снова, идёт с начала; новый урок — с чистого разговора.
+    const again = !!l && recordedRef.current
+    const fresh = !!t && (again || itemsRef.current.length === 0 || wordsRef.current?.topicId !== t.id)
+    if (l && fresh && itemsRef.current.length > 0) resetConversation()
     doneRef.current = null
     recordedRef.current = false
-    const fresh = !!t && (itemsRef.current.length === 0 || wordsRef.current?.topicId !== t.id)
-    teachRef.current = []
+    if (fresh) lessonSecsRef.current = 0
+    // Продолжение урока: те же слова, без повторного начала.
+    resumeRef.current = !!l && !fresh
+    teachRef.current = resumeRef.current ? (wordsRef.current?.words ?? []) : []
     const wordsP = fresh && t && !l?.review ? wordsFor(deps, profile, t.en) : null
     if (fresh && t && l?.review) {
       // Повторение: новых слов нет, Анна повторяет слова, выученные в уроках раздела.
@@ -542,15 +561,20 @@ export default function Voice({
     listenAgain()
   }
 
-  function clear() {
-    if (items.length > 0 && !window.confirm('Начать новый урок? Этот разговор исчезнет с экрана.')) return
+  function resetConversation() {
     setAll([])
-    setNotice(null)
     setLessonWords(null)
     wordsRef.current = null
     teachRef.current = []
     setTr({})
     trAsked.current.clear()
+  }
+
+  function clear() {
+    if (items.length > 0 && !window.confirm('Начать новый урок? Этот разговор исчезнет с экрана.')) return
+    resetConversation()
+    setNotice(null)
+    recordedRef.current = false
   }
 
   if (!deps.supported()) {
@@ -580,7 +604,7 @@ export default function Voice({
         {topic ? (
           <span className="call-topic">
             <span className="call-topic-label">{lesson ? `Урок ${lesson.n} · ` : 'Тема: '}</span>
-            {topic.ru}
+            {lesson ? lesson.ru : topic.ru}
             {!running && onClearTopic && (
               <button type="button" className="topic-x" aria-label={lesson ? 'Выйти из урока' : 'Убрать тему'} onClick={onClearTopic}>
                 <Icon name="close" size={18} />

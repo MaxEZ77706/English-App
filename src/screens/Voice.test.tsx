@@ -390,7 +390,7 @@ test('a course lesson sends the lesson plan, shows its title and saves words und
   expect(opener).toContain('menu (меню)')
   expect(opener).toContain(cafe.pattern)
   const saved = JSON.parse(localStorage.getItem('words')!) as { word: string; topic?: string }[]
-  expect(saved.map((w) => [w.word, w.topic])).toEqual([['menu', 'В кафе']])
+  expect(saved.map((w) => [w.word, w.topic])).toEqual([['menu', 'Урок 6 · В кафе']])
 })
 
 test('the done mark is hidden and never spoken; the lesson ends with stars when Anna finishes', async () => {
@@ -440,8 +440,8 @@ test('without the mark a long lesson with all words heard counts for one star, a
 test('a review lesson reviews saved words of its section and asks for no new ones', async () => {
   localStorage.clear()
   localStorage.setItem('words', JSON.stringify([
-    { id: '1', word: 'hello', translation: 'привет', box: 1, due: 0, topic: 'Знакомство' },
-    { id: '2', word: 'coffee', translation: 'кофе', box: 1, due: 0, topic: 'В кафе' },
+    { id: '1', word: 'hello', translation: 'привет', box: 1, due: 0, topic: 'Урок 1 · Знакомство' },
+    { id: '2', word: 'coffee', translation: 'кофе', box: 1, due: 0, topic: 'Урок 6 · В кафе' },
   ]))
   stubServer()
   const topicWords = vi.fn(async () => [])
@@ -454,4 +454,91 @@ test('a review lesson reviews saved words of its section and asks for no new one
   expect(opener).toContain('hello (привет)')
   expect(opener).not.toContain('coffee')
   expect(el.querySelector('.board')!.textContent).toContain('из 1')
+})
+
+test('a mark split between its closing brackets is never spoken', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Great job! You did well. ', '[[done 2]', ']']]
+  const f = fakes({ topicWords: vi.fn(async () => []) })
+  const { el } = mountLesson(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  expect(f.said).toEqual(['Great job!', 'You did well.'])
+  expect(el.textContent).not.toContain('done')
+})
+
+test('ending the lesson while Anna says goodbye keeps the earned stars', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Wonderful. Goodbye. [[done 3]]']]
+  const f = fakes({ topicWords: vi.fn(async () => []) })
+  const { el } = mountLesson(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  click(el, 'Закончить')
+  await flush()
+  expect(JSON.parse(localStorage.getItem('lessons')!).l06.stars).toBe(3)
+})
+
+test('the one-star fallback needs real lesson words and keeps the stop reason', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Hello there.']]
+  const f = fakes({ topicWords: vi.fn(async () => []) })
+  const { el } = mountLesson(f.deps)
+  const t0 = Date.now()
+  click(el, 'Начать урок')
+  await flush()
+  const spy = vi.spyOn(Date, 'now').mockReturnValue(t0 + 6 * 60_000)
+  click(el, 'Закончить')
+  await flush()
+  spy.mockRestore()
+  expect(localStorage.getItem('lessons')).toBeNull()
+})
+
+test('resuming an unfinished lesson continues with the same words instead of starting over', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Our word is menu.'], ['Welcome back.']]
+  const topicWords = vi.fn(async () => [{ word: 'menu', translation: 'меню' }])
+  const f = fakes({ topicWords })
+  const { el } = mountLesson(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  click(el, 'Закончить')
+  await flush()
+  click(el, 'Начать урок')
+  await flush()
+  expect(topicWords).toHaveBeenCalledTimes(1)
+  const bodies = talkBodies()
+  const last = bodies[bodies.length - 1].messages
+  const opener = last[last.length - 1].content
+  expect(opener).toContain('Continue lesson 6')
+  expect(opener).toContain('menu (меню)')
+  expect(last.filter((m: { content: string }) => m.content.includes('of the course')).length).toBe(1)
+})
+
+test('a new lesson starts with a clean conversation, and lesson words get their own dictionary section', async () => {
+  localStorage.clear()
+  stubServer()
+  talkReplies = [['Lesson six. [[done 3]]'], ['Lesson seven starts.']]
+  const f = fakes({ topicWords: vi.fn(async () => [{ word: 'menu', translation: 'меню' }]) })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<Voice profile={profile} deps={f.deps} lesson={cafe} />))
+  click(el, 'Начать урок')
+  await flush()
+  f.finishSpeech()
+  await flush()
+  act(() => root.render(<Voice profile={profile} deps={f.deps} lesson={LESSONS[6]} />))
+  click(el, 'Начать урок')
+  await flush()
+  const bodies = talkBodies()
+  const msgs = bodies[bodies.length - 1].messages
+  expect(msgs[0].content).toContain('lesson 7 of the course')
+  expect(JSON.stringify(msgs)).not.toContain('Lesson six')
+  const saved = JSON.parse(localStorage.getItem('words')!) as { topic?: string }[]
+  expect(saved[0].topic).toBe('Урок 6 · В кафе')
 })

@@ -1,4 +1,4 @@
-import { LESSONS, SECTIONS, type Lesson } from '../data/lessons'
+import { LESSONS, SECTIONS, lessonTopicName, type Lesson } from '../data/lessons'
 import type { Word } from './types'
 
 // Прогресс по урокам хранится на телефоне: id урока → лучшие звёзды и когда пройден.
@@ -55,7 +55,7 @@ export function passedCount(p: Progress): number {
 
 // Слова для урока-повторения: сохранённые в уроках его раздела (итоговый — по 2 из каждого раздела).
 export function reviewWords(l: Lesson, words: Word[]): Word[] {
-  const titles = (section: string) => LESSONS.filter((x) => x.section === section && !x.review).map((x) => x.ru)
+  const titles = (section: string) => LESSONS.filter((x) => x.section === section && !x.review).map(lessonTopicName)
   if (l.n === LESSONS.length) {
     return SECTIONS.flatMap((s) => words.filter((w) => w.topic && titles(s).includes(w.topic)).slice(-2))
   }

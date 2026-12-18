@@ -44,3 +44,8 @@ export const LESSONS: Lesson[] = [
 export function lessonById(id: string): Lesson | undefined {
   return LESSONS.find((l) => l.id === id)
 }
+
+// Раздел словаря для слов урока: отличается от свободных тем с таким же названием.
+export function lessonTopicName(l: Lesson): string {
+  return `Урок ${l.n} · ${l.ru}`
+}
