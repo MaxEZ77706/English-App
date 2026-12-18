@@ -309,6 +309,8 @@ describe('warm-up with words due for review', () => {
     expect(t).toContain('тележка')
     expect(t).toContain('[[recall cashier yes]]')
     expect(t.indexOf('кассир')).toBeLessThan(t.indexOf('menu (меню)'))
+    // Анна сначала прямо говорит, что это повторение слов с прошлых уроков.
+    expect(t).toContain('First tell the student in Russian')
     expect(t).toContain('[[done 2]]')
   })
   it('lessonPlan without warm-up words has no warm-up step', () => {

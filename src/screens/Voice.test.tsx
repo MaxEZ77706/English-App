@@ -619,9 +619,10 @@ test('a topic lesson starts with a warm-up of old words and saves what was remem
   localStorage.setItem(
     'words',
     JSON.stringify([
-      { id: '1', word: 'cashier', translation: 'кассир', box: 2, due: Date.now() - DAY },
-      { id: '2', word: 'receipt', translation: 'чек', box: 3, due: Date.now() - DAY },
-      { id: '3', word: 'later', translation: 'позже', box: 2, due: Date.now() + DAY },
+      { id: '1', word: 'cashier', translation: 'кассир', box: 2, due: Date.now() - DAY, topic: 'Магазин' },
+      { id: '2', word: 'receipt', translation: 'чек', box: 3, due: Date.now() - DAY, topic: 'Магазин' },
+      { id: '3', word: 'later', translation: 'позже', box: 2, due: Date.now() + DAY, topic: 'Магазин' },
+      { id: '4', word: 'doctor', translation: 'врач', box: 2, due: Date.now() - DAY, topic: 'Здоровье' },
     ]),
   )
   talkReplies = [['Hello! Как сказать «кассир»? '], ['Yes, cashier! [[recall cashier yes]] ', 'And «чек»? ', 'It is receipt. [[recall receipt no]]']]
@@ -637,6 +638,7 @@ test('a topic lesson starts with a warm-up of old words and saves what was remem
   expect(opener).toContain('«кассир» (cashier)')
   expect(opener).toContain('«чек» (receipt)')
   expect(opener).not.toContain('позже')
+  expect(opener).not.toContain('врач') // слово другой темы на этой теме не спрашиваем
   // Новые слова урока в разминку не попадают и на доске ответов разминки нет.
   expect(opener).toContain('bread (хлеб)')
   expect(el.querySelector('.board')!.textContent).not.toContain('cashier')
@@ -705,4 +707,37 @@ test('a phrase said fully in Russian is not crossed out: the card shows it in En
   expect(el.textContent).toContain('По-английски')
   expect(el.textContent).not.toContain('Лучше сказать')
   expect(el.textContent).toContain('I want to just talk with you in English.')
+})
+
+test('a topic lesson on a new topic has no warm-up with words from other topics', async () => {
+  localStorage.clear()
+  localStorage.setItem('words', JSON.stringify([{ id: '1', word: 'shop', translation: 'магазин', box: 2, due: 0, topic: 'В магазине' }]))
+  stubServer()
+  const f = fakes({ topicWords: vi.fn().mockResolvedValue([{ word: 'book', translation: 'книга' }]) })
+  const reading = { id: 'my-reading', ru: 'чтение', en: 'чтение', icon: 'chat' as const, tone: 'gray' }
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Voice profile={profile} deps={f.deps} topic={reading} />))
+  click(el, 'Начать урок')
+  await flush()
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).not.toContain('магазин')
+  expect(opener).not.toContain('warm-up')
+  expect(opener).toContain('book (книга)')
+})
+
+test('a course lesson warms up with words from earlier lessons and says so', async () => {
+  localStorage.clear()
+  localStorage.setItem('words', JSON.stringify([{ id: '1', word: 'shop', translation: 'магазин', box: 2, due: 0, topic: 'В магазине' }]))
+  stubServer()
+  const f = fakes({ topicWords: vi.fn().mockResolvedValue([]) })
+  const lesson = LESSONS.find((l) => !l.review)!
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Voice profile={profile} deps={f.deps} lesson={lesson} />))
+  click(el, 'Начать урок')
+  await flush()
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('«магазин» (shop)')
+  expect(opener).toContain('earlier lessons')
 })

@@ -511,8 +511,10 @@ export default function Voice({
     resumeRef.current = !!l && !fresh
     teachRef.current = resumeRef.current ? (wordsRef.current?.words ?? []) : []
     // Разминка: несколько слов, которым пора на повторение. Берём до того, как добавятся новые слова урока.
+    // На своей теме спрашиваем только слова этой темы (на новой теме разминки нет), в программе — слова прошлых уроков.
     if (fresh && !l?.review) {
-      warmRef.current = warmupWords(loadWords(), Date.now())
+      const all = loadWords()
+      warmRef.current = warmupWords(l ? all : all.filter((w) => w.topic === t?.ru), Date.now())
       recalledRef.current = new Set()
     }
     if (!t) warmRef.current = []

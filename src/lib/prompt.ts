@@ -165,7 +165,7 @@ export function lessonStart(
 // Разминка: Анна спрашивает по-русски, как сказать старые слова, и после каждого ответа ставит невидимую метку.
 function warmupStep(warm: { word: string; translation: string }[]): string {
   const asks = warm.map((w) => `«${w.translation}» (${w.word})`).join(', ')
-  return `do a short warm-up with words the student learned earlier. Ask in Russian how to say each of them in English, one at a time: ${asks}. After the student answers, say whether it was right and give the correct word. Right after that, write the hidden mark ${RECALL_EXAMPLE} with the English word and yes if the student remembered it, or no if not. One mark per word. The marks are hidden from the student and are not read aloud.`
+  return `do a short warm-up with words the student learned in earlier lessons. First tell the student in Russian that you will start by repeating a few words from earlier lessons, and only then ask. Ask in Russian how to say each of them in English, one at a time: ${asks}. After the student answers, say whether it was right and give the correct word. Right after that, write the hidden mark ${RECALL_EXAMPLE} with the English word and yes if the student remembered it, or no if not. One mark per word. The marks are hidden from the student and are not read aloud.`
 }
 const RECALL_EXAMPLE = '[[recall cashier yes]] or [[recall cashier no]]'
 
