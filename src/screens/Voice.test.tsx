@@ -297,11 +297,13 @@ test('topic lesson writes each word on the board when Anna says it, saves them u
   expect(board.querySelectorAll('.board-slot')).toHaveLength(1)
   expect(board.textContent).not.toContain('чек')
   expect(board.querySelector('.board-say')).toBeNull() // во время урока кнопок «послушать» нет: их услышал бы микрофон
+  expect(board.classList.contains('compact')).toBe(true) // во время урока — плитки в два столбца, чтобы 8 слов не заняли весь экран
 
   f.finishSpeech()
   click(el, 'Закончить')
   await flush()
   const after = el.querySelector('.board')!
+  expect(after.classList.contains('compact')).toBe(false)
   expect(after.textContent).toContain('2 из 2')
   expect(after.textContent).toContain('чек')
   expect(after.querySelectorAll('.board-say')).toHaveLength(2)

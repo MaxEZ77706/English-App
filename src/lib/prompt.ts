@@ -162,7 +162,7 @@ export function lessonPlan(
       : 'Review the key phrases of the earlier lessons.'
     : words.length
       ? `Teach these new words one at a time, in this order: ${list}. They are shown to the student on the screen. Use each in a simple sentence and let the student say it.`
-      : 'Teach 3-5 useful words for this topic one at a time.'
+      : 'Teach 6-8 useful words for this topic one at a time.'
   return `[The student has just joined lesson ${lesson.n} of the course: "${lesson.en}". Lead this lesson step by step, one short turn at a time:
 1. Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}».
 2. ${wordsStep}
@@ -311,7 +311,7 @@ export function parseCheck(raw: string): Correction | null {
 
 /* ---------- Новые слова по теме ---------- */
 
-export const TOPIC_WORDS = 5
+export const TOPIC_WORDS = 8
 
 export type TopicWord = { word: string; translation: string; emoji?: string }
 

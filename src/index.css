@@ -213,6 +213,11 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .board-ru { flex: 1; font-size: 18px; color: var(--muted); }
 .board-say { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 40px; color: var(--accent); background: none; border: 0; border-radius: 10px; cursor: pointer; }
 .board-slot { height: 24px; border: 1px dashed var(--line); border-radius: 12px; }
+.board.compact .board-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.board.compact .board-word { display: grid; grid-template-columns: 28px 1fr; gap: 0 8px; align-content: center; align-items: center; min-height: 56px; padding: 6px 8px; }
+.board.compact .board-emoji { grid-row: 1 / span 2; width: 28px; font-size: 24px; }
+.board.compact .board-en { font-size: 19px; line-height: 24px; overflow-wrap: anywhere; }
+.board.compact .board-ru { font-size: 16px; line-height: 20px; }
 @keyframes write-in { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
 .call-stage { display: flex; flex-direction: column; align-items: center; padding: 8px 20px; }
 .orb { --size: 180px; position: relative; width: var(--size); height: var(--size); transition: width 0.4s ease, height 0.4s ease; }

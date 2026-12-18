@@ -55,7 +55,7 @@ export async function callWords(apiKey: string, system: string, msgs: ChatMsg[])
   const client = new Anthropic({ apiKey })
   const res = await client.messages.create({
     model: MODEL,
-    max_tokens: 600,
+    max_tokens: 1000, // 8 слов с переводом и эмодзи — с запасом
     system,
     messages: msgs,
     thinking: { type: 'disabled' },

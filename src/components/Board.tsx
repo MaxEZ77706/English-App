@@ -19,7 +19,8 @@ export default function Board({
   const shown = words.filter((w) => done || heard.has(w.word.toLowerCase()))
   const left = words.length - shown.length
   return (
-    <section className="board" aria-label="Доска">
+    // Во время урока (без кнопок «послушать») — плитки в два столбца, чтобы все слова помещались на экране.
+    <section className={onSay ? 'board' : 'board compact'} aria-label="Доска">
       <div className="board-head">
         <span>Новые слова</span>
         <span className="board-count">

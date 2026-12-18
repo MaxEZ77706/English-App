@@ -125,7 +125,11 @@ describe('topic words prompt', () => {
     expect(s).toContain(JSON.stringify(WORDS_SCHEMA))
   })
 
-  it('parseWords drops known and duplicate words and caps at 5', () => {
+  it('a lesson brings 8 new words', () => {
+    expect(TOPIC_WORDS).toBe(8)
+  })
+
+  it('parseWords drops known and duplicate words and caps at 8', () => {
     const raw = JSON.stringify({
       words: [
         { word: 'Spade', translation: 'лопата' },
@@ -136,6 +140,10 @@ describe('topic words prompt', () => {
         { word: 'harvest', translation: 'урожай' },
         { word: 'greenhouse', translation: 'теплица' },
         { word: 'tomato', translation: 'помидор' },
+        { word: 'rake', translation: 'грабли' },
+        { word: 'shed', translation: 'сарай' },
+        { word: 'fence', translation: 'забор' },
+        { word: 'bucket', translation: 'ведро' },
         { word: '', translation: 'пусто' },
         { word: 'bad' },
       ],
@@ -146,6 +154,9 @@ describe('topic words prompt', () => {
       { word: 'weed', translation: 'сорняк' },
       { word: 'harvest', translation: 'урожай' },
       { word: 'greenhouse', translation: 'теплица' },
+      { word: 'tomato', translation: 'помидор' },
+      { word: 'rake', translation: 'грабли' },
+      { word: 'shed', translation: 'сарай' },
     ])
   })
 
