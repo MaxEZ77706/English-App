@@ -26,8 +26,8 @@ export const REPLY_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { word: { type: 'string' }, translation: { type: 'string' } },
-        required: ['word', 'translation'],
+        properties: { word: { type: 'string' }, translation: { type: 'string' }, emoji: { type: 'string' } },
+        required: ['word', 'translation', 'emoji'],
         additionalProperties: false,
       },
     },
@@ -248,7 +248,7 @@ export function parseCheck(raw: string): Correction | null {
 
 export const TOPIC_WORDS = 5
 
-export type TopicWord = { word: string; translation: string }
+export type TopicWord = { word: string; translation: string; emoji?: string }
 
 export const WORDS_SCHEMA = {
   type: 'object',
@@ -257,8 +257,8 @@ export const WORDS_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { word: { type: 'string' }, translation: { type: 'string' } },
-        required: ['word', 'translation'],
+        properties: { word: { type: 'string' }, translation: { type: 'string' }, emoji: { type: 'string' } },
+        required: ['word', 'translation', 'emoji'],
         additionalProperties: false,
       },
     },
@@ -278,6 +278,7 @@ The conversation topic is: "${topic}" (it may be written in Russian).
 - Prefer common, concrete words over rare ones. Match the ${p.level} level: not too easy, not too hard.
 - Never pick any word from the learner's dictionary: ${knownLine}
 - "word" is the English word or phrase in lower case (proper nouns keep capitals). "translation" is a short natural Russian translation.
+- "emoji" is one emoji that pictures the word, or "" if no emoji fits.
 
 Respond with ONLY a JSON object matching this JSON Schema:
 ${JSON.stringify(WORDS_SCHEMA)}`
@@ -295,14 +296,16 @@ export function parseWords(raw: string, known: string[]): TopicWord[] {
   const out: TopicWord[] = []
   for (const item of list) {
     if (out.length >= TOPIC_WORDS) break
-    const w = item as { word?: unknown; translation?: unknown }
+    const w = item as { word?: unknown; translation?: unknown; emoji?: unknown }
     if (!w || !isStr(w.word) || !isStr(w.translation)) continue
     const word = w.word.trim()
     const translation = w.translation.trim()
     const key = word.toLowerCase()
     if (!word || !translation || seen.has(key)) continue
     seen.add(key)
-    out.push({ word, translation })
+    const emoji = isStr(w.emoji) ? w.emoji.trim() : ''
+    // Одна картинка, а не текст: короткая строка без букв и цифр.
+    out.push(emoji && emoji.length <= 8 && !/[\p{L}\p{N}]/u.test(emoji) ? { word, translation, emoji } : { word, translation })
   }
   return out
 }

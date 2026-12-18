@@ -1,0 +1,18 @@
+import type { TopicWord } from './prompt'
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+// Прозвучало ли слово в тексте: целым словом, без учёта регистра, допускаем окончание -s/-es (receipt → receipts).
+export function saysWord(text: string, word: string): boolean {
+  const w = word.trim()
+  if (!w) return false
+  const parts = w.split(/\s+/).map(escape).join('\\s+')
+  return new RegExp(`(^|[^\\p{L}'])${parts}(?:e?s)?(?=$|[^\\p{L}'])`, 'iu').test(text)
+}
+
+// Какие слова урока Анна уже произнесла (ключ — слово в нижнем регистре).
+export function heardWords(words: TopicWord[], texts: string[]): Set<string> {
+  const heard = new Set<string>()
+  for (const w of words) if (texts.some((t) => saysWord(t, w.word))) heard.add(w.word.toLowerCase())
+  return heard
+}

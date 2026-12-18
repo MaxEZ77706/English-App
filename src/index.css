@@ -202,6 +202,18 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .topic-words li { padding: 6px 12px; font-size: 17px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .topic-words li [lang="en"] { font-weight: 600; color: var(--en); }
 .tw-ru { color: var(--muted); }
+.board { margin: 4px 20px 8px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.board-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; color: var(--muted); margin-bottom: 8px; }
+.board-count { font-variant-numeric: tabular-nums; }
+.board-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.board-word { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 4px 4px 4px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; animation: write-in 0.5s ease-out both; transition: border-color 0.2s ease, background-color 0.2s ease; }
+.board-word.now { border-color: var(--accent); background: var(--accent-soft); }
+.board-emoji { width: 32px; font-size: 26px; line-height: 1; text-align: center; }
+.board-en { font-size: 21px; font-weight: 600; color: var(--en); }
+.board-ru { flex: 1; font-size: 18px; color: var(--muted); }
+.board-say { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 40px; color: var(--accent); background: none; border: 0; border-radius: 10px; cursor: pointer; }
+.board-slot { height: 24px; border: 1px dashed var(--line); border-radius: 12px; }
+@keyframes write-in { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0 0 0 0); } }
 .call-stage { display: flex; flex-direction: column; align-items: center; padding: 8px 20px; }
 .orb { --size: 180px; position: relative; width: var(--size); height: var(--size); transition: width 0.4s ease, height 0.4s ease; }
 .call.on .orb { --size: 120px; }
@@ -265,7 +277,7 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .ctl:active { transform: scale(0.97); }
 
 @media (prefers-reduced-motion: reduce) {
-  .orb .orb-ring, .face .eyes, .face .head, .ctl.main.live { animation: none !important; }
+  .orb .orb-ring, .face .eyes, .face .head, .ctl.main.live, .board-word { animation: none !important; }
   .orb { transition: none; }
 }
 

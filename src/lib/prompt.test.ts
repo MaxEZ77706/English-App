@@ -149,6 +149,28 @@ describe('topic words prompt', () => {
     ])
   })
 
+  it('parseWords keeps a picture emoji and drops text posing as one', () => {
+    const raw = JSON.stringify({
+      words: [
+        { word: 'bread', translation: 'хлеб', emoji: '🍞' },
+        { word: 'receipt', translation: 'чек', emoji: 'receipt' },
+        { word: 'bus', translation: 'автобус', emoji: '' },
+        { word: 'tea', translation: 'чай' },
+      ],
+    })
+    expect(parseWords(raw, [])).toEqual([
+      { word: 'bread', translation: 'хлеб', emoji: '🍞' },
+      { word: 'receipt', translation: 'чек' },
+      { word: 'bus', translation: 'автобус' },
+      { word: 'tea', translation: 'чай' },
+    ])
+  })
+
+  it('words prompt asks for an emoji', () => {
+    expect(buildWordsPrompt({ age: 60, level: 'A2' }, 'Shopping', [])).toContain('"emoji" is one emoji')
+    expect(WORDS_SCHEMA.properties.words.items.required).toContain('emoji')
+  })
+
   it('parseWords returns [] for broken JSON', () => {
     expect(parseWords('not json', [])).toEqual([])
     expect(parseWords('{"words": 5}', [])).toEqual([])

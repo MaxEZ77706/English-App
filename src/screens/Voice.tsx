@@ -9,7 +9,9 @@ import { addTopicWords, loadWords } from '../lib/storage'
 import { markEnglish } from '../lib/teacher/lang'
 import Face from '../components/Face'
 import Said from '../components/Said'
-import TopicWords from '../components/TopicWords'
+import Board from '../components/Board'
+import { heardWords } from '../lib/board'
+import { readAloud } from '../lib/readAloud'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
 import { openScribe, type Scribe, type ScribeHandlers } from '../lib/teacher/scribe'
@@ -448,7 +450,11 @@ export default function Voice({
       const got = await wordsP
       if (stale()) return
       // Показываем и учим только то, чего в словаре действительно не было.
-      const added = addTopicWords(got, t.ru).added.map((w) => ({ word: w.word, translation: w.translation }))
+      const pics = new Map(got.map((w) => [w.word.trim().toLowerCase(), w.emoji]))
+      const added = addTopicWords(got, t.ru).added.map((w) => {
+        const emoji = pics.get(w.word.toLowerCase())
+        return emoji ? { word: w.word, translation: w.translation, emoji } : { word: w.word, translation: w.translation }
+      })
       wordsRef.current = { topicId: t.id, words: added }
       teachRef.current = added
       setLessonWords(added.length > 0 ? { topicId: t.id, words: added } : null)
@@ -490,6 +496,10 @@ export default function Voice({
 
   const running = phase !== 'idle'
   const visible = items.filter((it) => !it.hidden)
+  const boardWords = topic && lessonWords?.topicId === topic.id ? lessonWords.words : []
+  const botTexts = visible.filter((it) => it.role !== 'user').map((it) => it.text)
+  const heard = heardWords(boardWords, botTexts)
+  const current = heardWords(boardWords, botTexts.slice(-1))
   const lastBot = [...visible].reverse().find((it) => it.role === 'assistant')?.id
 
   return (
@@ -515,7 +525,6 @@ export default function Voice({
           </button>
         )}
       </div>
-      {topic && lessonWords?.topicId === topic.id && <TopicWords words={lessonWords.words} />}
       <div className="call-stage">
         <div className="orb" data-phase={phase} aria-hidden="true">
           <span className="orb-ring r2" />
@@ -530,6 +539,16 @@ export default function Voice({
           {STATUS[phase]}
         </div>
       </div>
+
+      {boardWords.length > 0 && (
+        <Board
+          words={boardWords}
+          heard={heard}
+          current={current}
+          done={!running && visible.length > 0}
+          onSay={running ? undefined : (w) => readAloud(w)}
+        />
+      )}
 
       <div className="chat-list call-list" aria-live="polite">
         {visible.length === 0 && !running && (

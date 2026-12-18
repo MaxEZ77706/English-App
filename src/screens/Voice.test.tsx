@@ -268,12 +268,13 @@ function mountTopic(deps: VoiceDeps) {
   return el
 }
 
-test('topic lesson shows the words, saves them under the topic and sends them in the hidden first message', async () => {
+test('topic lesson writes each word on the board when Anna says it, saves them under the topic and sends them in the hidden first message', async () => {
   localStorage.clear()
   localStorage.setItem('words', JSON.stringify([{ id: '1', word: 'tea', translation: 'чай', box: 1, due: 0 }]))
   stubServer()
+  talkReplies = [['Hello! Our first word is bread. ', 'Say: bread.']]
   const topicWords = vi.fn(async () => [
-    { word: 'bread', translation: 'хлеб' },
+    { word: 'bread', translation: 'хлеб', emoji: '🍞' },
     { word: 'receipt', translation: 'чек' },
   ])
   const f = fakes({ topicWords })
@@ -285,10 +286,24 @@ test('topic lesson shows the words, saves them under the topic and sends them in
   const opener = talkBodies()[0].messages[0].content
   expect(opener).toContain('chose the topic "Shopping"')
   expect(opener).toContain('bread (хлеб), receipt (чек)')
-  const strip = el.querySelector('.topic-words')!
-  expect(strip.textContent).toContain('Новые слова')
-  expect(strip.textContent).toContain('bread')
-  expect(strip.textContent).toContain('чек')
+  const board = el.querySelector('.board')!
+  expect(board.textContent).toContain('1 из 2')
+  const shown = [...board.querySelectorAll('.board-word')]
+  expect(shown).toHaveLength(1)
+  expect(shown[0].textContent).toContain('🍞')
+  expect(shown[0].textContent).toContain('bread')
+  expect(shown[0].classList.contains('now')).toBe(true)
+  expect(board.querySelectorAll('.board-slot')).toHaveLength(1)
+  expect(board.textContent).not.toContain('чек')
+  expect(board.querySelector('.board-say')).toBeNull() // во время урока кнопок «послушать» нет: их услышал бы микрофон
+
+  f.finishSpeech()
+  click(el, 'Закончить')
+  await flush()
+  const after = el.querySelector('.board')!
+  expect(after.textContent).toContain('2 из 2')
+  expect(after.textContent).toContain('чек')
+  expect(after.querySelectorAll('.board-say')).toHaveLength(2)
   const saved = JSON.parse(localStorage.getItem('words')!) as { word: string; topic?: string }[]
   expect(saved.filter((w) => w.topic === 'Магазин').map((w) => w.word)).toEqual(['bread', 'receipt'])
 })
@@ -302,7 +317,7 @@ test('words request failing still starts the lesson', async () => {
   await flush()
   expect(talkBodies()).toHaveLength(1)
   expect(talkBodies()[0].messages[0].content).not.toContain('new words')
-  expect(el.querySelector('.topic-words')).toBeNull()
+  expect(el.querySelector('.board')).toBeNull()
   expect(el.querySelector('[role="alert"]')).toBeNull()
 })
 
@@ -332,7 +347,9 @@ test('changing the topic with the old conversation kept fetches new words and ne
   const opener = bodies[bodies.length - 1].messages.find((m: { content: string }) => m.content.includes('Weather and seasons')).content
   expect(opener).toContain('rain (дождь)')
   expect(opener).not.toContain('bread')
-  expect(el.querySelector('.topic-words')!.textContent).toContain('rain')
+  const board = el.querySelector('.board')!
+  expect(board.textContent).toContain('0 из 1')
+  expect(board.textContent).not.toContain('bread')
 })
 
 test('words already in the dictionary are not shown or taught as new', async () => {
@@ -346,5 +363,5 @@ test('words already in the dictionary are not shown or taught as new', async () 
   const opener = talkBodies()[0].messages[0].content
   expect(opener).toContain('milk (молоко)')
   expect(opener).not.toContain('Bread')
-  expect(el.querySelector('.topic-words')!.textContent).not.toContain('Bread')
+  expect(el.querySelector('.board')!.textContent).toContain('0 из 1')
 })
