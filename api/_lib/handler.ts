@@ -223,7 +223,7 @@ export async function handleSttToken(deps: SttDeps): Promise<Result> {
 
 export type TtsDeps = BaseDeps & {
   configured: boolean
-  synth: (text: string, signal?: AbortSignal, lang?: 'ru' | 'en') => Promise<ArrayBuffer>
+  synth: (text: string, signal?: AbortSignal, lang?: 'ru' | 'en', slow?: boolean) => Promise<ArrayBuffer>
 }
 export type TtsResult = Result & { audio?: ArrayBuffer }
 
@@ -235,11 +235,13 @@ export async function handleTts(
   const b = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {}
   const text = b.text
   const lang = b.lang === 'ru' || b.lang === 'en' ? b.lang : undefined
+  const slow = b.slow === true
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_CHARS) return bad
   const over = takeQuota('tts', deps)
   if (over) return over
   try {
-    return { status: 200, json: null, audio: await deps.synth(text.trim(), req.signal, lang) }
+    const audio = slow ? await deps.synth(text.trim(), req.signal, lang, true) : await deps.synth(text.trim(), req.signal, lang)
+    return { status: 200, json: null, audio }
   } catch {
     return { status: 502, json: { error: 'upstream' } }
   }

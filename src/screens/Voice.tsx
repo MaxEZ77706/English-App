@@ -64,7 +64,7 @@ export type VoiceDeps = {
   openScribe(token: string, h: ScribeHandlers): Scribe
   createPlayer(
     ctx: AudioContext,
-    fetchAudio: (t: string, s: AbortSignal, lang: 'ru' | 'en') => Promise<ArrayBuffer>,
+    fetchAudio: (t: string, s: AbortSignal, lang: 'ru' | 'en', slow?: boolean) => Promise<ArrayBuffer>,
     onError: (e: unknown) => void,
   ): Player
   getSttToken(): Promise<string>
@@ -586,7 +586,7 @@ export default function Voice({
     })
     mic.onChunk((pcm) => scribeRef.current?.send(pcm))
     // Одна неудачная фраза не прерывает урок: текст и так на экране. Останавливаемся только на серьёзном.
-    playerRef.current = deps.createPlayer(ctx, (t, s, lang) => fetchTts(t, s, lang), (e) => {
+    playerRef.current = deps.createPlayer(ctx, (t, s, lang, slow) => fetchTts(t, s, lang, undefined, slow), (e) => {
       if (!stale() && e instanceof Error && FATAL.has(e.message)) fail(e)
     })
 
@@ -625,6 +625,19 @@ export default function Voice({
 
     // Урок начинает учитель.
     void answer(null)
+  }
+
+  // Анна повторяет свою последнюю фразу медленнее, без нового вопроса к ней; потом снова слушаем.
+  function repeatSlow(text: string) {
+    const player = playerRef.current
+    if (!runningRef.current || !player || phaseRef.current !== 'listening') return
+    cutTurn()
+    const turn = turnRef.current
+    go('speaking')
+    player.say(text, { slow: true })
+    player.whenDone(() => {
+      if (turn === turnRef.current) listenAgain()
+    })
   }
 
   function interrupt() {
@@ -761,6 +774,12 @@ export default function Voice({
                 </span>
               )}
               {showTr && tr[it.id] && <div className="tr">{tr[it.id]}</div>}
+              {running && phase === 'listening' && it.id === lastBot && it.text.trim() && (
+                <button type="button" className="slow-btn" onClick={() => repeatSlow(it.text)}>
+                  <Icon name="repeat" size={20} />
+                  Повторить медленнее
+                </button>
+              )}
             </div>
           ),
         )}

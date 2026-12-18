@@ -31,6 +31,7 @@ export async function synthesize(
   text: string,
   signal?: AbortSignal,
   lang?: 'ru' | 'en',
+  slow = false,
 ): Promise<ArrayBuffer> {
   const res = await fetch(`${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream?output_format=mp3_44100_64`, {
     method: 'POST',
@@ -42,7 +43,8 @@ export async function synthesize(
       ...(lang ? { language_code: lang } : {}),
       // Каждая фраза озвучивается отдельным запросом. При стабильности 0.5 тембр заметно плавал от фразы к фразе,
       // поэтому голос держим стабильнее и с постоянным seed, чтобы Анна звучала одинаково весь урок.
-      voice_settings: { stability: 0.8, similarity_boost: 0.85, speed: 0.9 },
+      // «Повторить медленнее» — самая медленная скорость, которую позволяет ElevenLabs.
+      voice_settings: { stability: 0.8, similarity_boost: 0.85, speed: slow ? 0.7 : 0.9 },
       seed: VOICE_SEED,
     }),
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),

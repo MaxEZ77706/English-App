@@ -104,13 +104,14 @@ export async function fetchTts(
   signal?: AbortSignal,
   lang?: 'ru' | 'en',
   timeoutMs = 15_000,
+  slow = false,
 ): Promise<ArrayBuffer> {
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), timeoutMs)
   const onAbort = () => ctrl.abort()
   signal?.addEventListener('abort', onAbort)
   try {
-    const res = await post('/api/tts', { text: text.slice(0, 400), lang }, ctrl.signal)
+    const res = await post('/api/tts', { text: text.slice(0, 400), lang, ...(slow ? { slow: true } : {}) }, ctrl.signal)
     return await res.arrayBuffer()
   } catch (e) {
     if (ctrl.signal.aborted && !signal?.aborted) throw new Error('network')

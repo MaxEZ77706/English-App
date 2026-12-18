@@ -656,3 +656,34 @@ test('a topic lesson starts with a warm-up of old words and saves what was remem
   expect(receipt.box).toBe(1)
   expect(ws.find((w) => w.word === 'later')!.box).toBe(2)
 })
+
+test('«Повторить медленнее» repeats Anna\'s last line slowly and then listens again', async () => {
+  talkReplies = [['Hello! ', 'How are you?']]
+  stubServer()
+  const slow: string[] = []
+  const f = fakes()
+  const base = f.deps.createPlayer
+  f.deps.createPlayer = (ctx, fa, e) => {
+    const p = base(ctx, fa, e)
+    const say = p.say
+    p.say = (t: string, o?: { slow?: boolean }) => { if (o?.slow) slow.push(t); else say(t) }
+    return p
+  }
+  const el = mountVoice(f.deps)
+  expect(el.textContent).not.toContain('Повторить медленнее')
+  click(el, 'Начать урок')
+  await flush()
+  // Пока Анна говорит, кнопки нет.
+  expect(el.textContent).not.toContain('Повторить медленнее')
+  f.finishSpeech()
+  await wait(350)
+  expect(f.mic.muted).toBe(false)
+  click(el, 'Повторить медленнее')
+  expect(slow).toEqual(['Hello! How are you?'])
+  expect(f.mic.muted).toBe(true)
+  expect(talkBodies()).toHaveLength(1) // Анну заново не спрашиваем
+  f.finishSpeech()
+  await wait(350)
+  expect(f.mic.muted).toBe(false)
+  expect(el.textContent).toContain('Говорите')
+})

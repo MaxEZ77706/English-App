@@ -22,7 +22,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       limit: (Number(process.env.DAILY_LIMIT) || 100) * 12,
       counter,
       configured: !!key,
-      synth: (text, signal, lang) => synthesize(key, pickVoice(process.env, lang), text, signal, lang),
+      synth: (text, signal, lang, slow) => synthesize(key, pickVoice(process.env, lang), text, signal, lang, slow),
     },
   )
   res.setHeader('Cache-Control', 'no-store')

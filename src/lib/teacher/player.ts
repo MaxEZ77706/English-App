@@ -3,7 +3,8 @@ import { splitByLanguage, type Lang } from './lang'
 // Голос учителя: предложения запрашиваются сразу и параллельно, а играют строго по очереди.
 
 export type Player = {
-  say(text: string): void
+  // slow — та же фраза медленнее (кнопка «Повторить медленнее»).
+  say(text: string, opts?: { slow?: boolean }): void
   // cb — когда всё сказанное доиграно (сразу, если очередь пуста).
   whenDone(cb: () => void): void
   stop(): void
@@ -15,7 +16,7 @@ export type Player = {
 
 export function createPlayer(
   ctx: AudioContext,
-  fetchAudio: (text: string, signal: AbortSignal, lang: Lang) => Promise<ArrayBuffer>,
+  fetchAudio: (text: string, signal: AbortSignal, lang: Lang, slow?: boolean) => Promise<ArrayBuffer>,
   onError: (e: unknown) => void,
 ): Player {
   let queue: { text: string; audio: Promise<AudioBuffer | null> }[] = []
@@ -75,7 +76,7 @@ export function createPlayer(
   }
 
   return {
-    say(text) {
+    say(text, opts) {
       const my = epoch
       // Русские и английские куски озвучиваются отдельно, каждый на своём языке. «...» без букв пропускаем.
       for (const seg of splitByLanguage(text)) {
@@ -83,7 +84,7 @@ export function createPlayer(
         ctrls.push(ctrl)
         queue.push({
           text: seg.text,
-          audio: fetchAudio(seg.text, ctrl.signal, seg.lang)
+          audio: (opts?.slow ? fetchAudio(seg.text, ctrl.signal, seg.lang, true) : fetchAudio(seg.text, ctrl.signal, seg.lang))
             .then((data) => ctx.decodeAudioData(data))
             .catch((e) => {
               if (my === epoch && !ctrl.signal.aborted) onError(e)

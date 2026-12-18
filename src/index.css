@@ -287,6 +287,8 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 /* Караоке: то, что Анна ещё не произнесла, приглушено и проявляется по мере её речи. */
 .line.teacher .ahead { opacity: 0.4; transition: opacity 0.15s ease; }
 .line .tr { margin-top: 4px; font-size: 17px; line-height: 23px; color: var(--muted); white-space: normal; }
+.slow-btn { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; padding: 8px 16px; font: inherit; font-size: 17px; font-weight: 600; white-space: normal; color: var(--accent); background: var(--accent-soft); border: 0; border-radius: 22px; cursor: pointer; }
+.slow-btn:active { transform: scale(0.97); }
 .line.me { align-self: flex-end; max-width: 88%; display: flex; flex-direction: column; align-items: flex-end; }
 .line.me .said { padding: 14px 16px; font-size: 19px; line-height: 27px; color: var(--text); background: var(--accent-soft); border-radius: 22px 6px 22px 22px; overflow-wrap: anywhere; }
 .line.me.interim .said { color: var(--muted); background: transparent; border: 2px dashed var(--line); }

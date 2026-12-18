@@ -76,6 +76,18 @@ describe('player', () => {
   }
   const tick = () => new Promise((r) => setTimeout(r, 0))
 
+  it('asks for slow audio only for a slow say', async () => {
+    const { ctx } = fakeCtx()
+    const calls: unknown[][] = []
+    const p = createPlayer(ctx, async (...args: unknown[]) => { calls.push(args); return new TextEncoder().encode(String(args[0])).buffer as ArrayBuffer }, vi.fn())
+    p.say('Hello.')
+    p.say('Hello again.', { slow: true })
+    expect(calls).toHaveLength(2)
+    expect(calls[0]).toHaveLength(3)
+    expect(calls[1][3]).toBe(true)
+    p.stop()
+  })
+
   it('reports the loudness of what is playing, for the lips', async () => {
     const { ctx, sources } = fakeCtx()
     const c = ctx as unknown as Record<string, unknown>

@@ -35,6 +35,13 @@ describe('handleTts', () => {
     expect(r.audio).toBe(audio)
     expect(synth).toHaveBeenCalledWith('Hello!', undefined, undefined)
   })
+  it('asks for slower speech only when slow is exactly true', async () => {
+    const synth = vi.fn(async () => audio)
+    await handleTts({ body: { text: 'Hello!', lang: 'en', slow: true } }, { ...base(), configured: true, synth })
+    expect(synth).toHaveBeenLastCalledWith('Hello!', undefined, 'en', true)
+    await handleTts({ body: { text: 'Hello!', slow: 'yes' } }, { ...base(), configured: true, synth })
+    expect(synth).toHaveBeenLastCalledWith('Hello!', undefined, undefined)
+  })
   it('rejects empty or too long text', async () => {
     for (const text of ['', ' ', 'a'.repeat(401), 5]) {
       const r = await handleTts({ body: { text } }, { ...base(), configured: true, synth: vi.fn() })
@@ -66,6 +73,15 @@ describe('ElevenLabs calls', () => {
     expect(JSON.parse(init.body as string)).toMatchObject({ text: 'Привет! Hello.', model_id: 'eleven_flash_v2_5' })
     vi.stubGlobal('fetch', vi.fn(async () => new Response('no', { status: 401 })))
     await expect(synthesize('KEY', 'v', 'hi')).rejects.toThrow()
+  })
+  it('slow speech uses the slowest ElevenLabs speed', async () => {
+    const f = vi.fn(async () => new Response(new Uint8Array([7]), { status: 200 }))
+    vi.stubGlobal('fetch', f)
+    await synthesize('KEY', 'v', 'Hello', undefined, 'en')
+    await synthesize('KEY', 'v', 'Hello', undefined, 'en', true)
+    const speed = (i: number) => JSON.parse((f.mock.calls[i] as unknown as [string, RequestInit])[1].body as string).voice_settings.speed
+    expect(speed(0)).toBe(0.9)
+    expect(speed(1)).toBe(0.7)
   })
 })
 
