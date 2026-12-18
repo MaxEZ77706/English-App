@@ -19,11 +19,12 @@ function score(query: string[], tags: unknown): number {
 }
 
 // Из первых фото выдачи берём то, чьи теги лучше всего совпадают с запросом; при равенстве — более раннее.
-// Фото подходит, только если в его тегах есть само слово или главный предмет запроса (первое значимое слово):
-// иначе это случайная картинка, и лучше оставить эмодзи.
+// Фото подходит, только если в его тегах есть само слово (без слова — первое значимое слово запроса).
+// Иначе это случайная картинка («чек» → рыбный рынок по тегу shop), и лучше оставить эмодзи.
 function pick(hits: Hit[], q: string, word: string): string | null {
   const query = contentWords(q)
-  const must = [...new Set([...contentWords(word), ...query.slice(0, 1)])]
+  const own = contentWords(word)
+  const must = own.length > 0 ? own : query.slice(0, 1)
   let best: string | null = null
   let bestScore = -1
   for (const h of hits) {

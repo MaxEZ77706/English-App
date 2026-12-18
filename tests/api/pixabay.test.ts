@@ -55,6 +55,9 @@ describe('Pixabay photo finder', () => {
     // «Сдача»: дети держатся за руки — совпало только «hand», а монет на фото нет.
     const kids = [{ previewURL: 'https://cdn.pixabay.com/photo/kids_150.jpg', tags: 'children, hand in hand, sunset' }]
     expect(await createPhotoFinder('KEY', vi.fn(async () => ok({ hits: kids })))('coins in hand', 'change')).toBeNull()
+    // «Чек»: рыбный рынок совпал по слову shop из запроса, но чека на фото нет.
+    const market = [{ previewURL: 'https://cdn.pixabay.com/photo/market_150.jpg', tags: 'fish market, shop, market' }]
+    expect(await createPhotoFinder('KEY', vi.fn(async () => ok({ hits: market })))('shop receipt', 'receipt')).toBeNull()
   })
   it('accepts a photo whose tags name the word itself, even if the search phrase differs', async () => {
     const hits = [
