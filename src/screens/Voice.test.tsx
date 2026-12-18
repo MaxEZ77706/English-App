@@ -139,6 +139,31 @@ test('teacher opens the lesson, then a mixed Russian/English phrase gets a spoke
   expect(second.at(-1)).toEqual({ role: 'user', content: 'I want to buy, как это, пылесос' })
 })
 
+test('words heard unclearly are shown under the phrase; «Послушать» says the word slowly and listens again', async () => {
+  talkReplies = [['Hello! What did you buy?'], ['Great! ', 'What else?']]
+  stubServer()
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  f.finishSpeech()
+  await wait(350)
+  act(() => f.scribe().onCommitted('I bought bread'))
+  act(() => f.scribe().onUnsure!(['bought'], 'I bought bread'))
+  await flush()
+  expect(el.querySelector('.unsure')?.textContent).toContain('Не совсем расслышала')
+  // Пока Анна говорит, кнопки нет; когда слушает — можно послушать слово.
+  expect([...el.querySelectorAll('.unsure button')]).toHaveLength(0)
+  f.finishSpeech()
+  await wait(350)
+  click(el, 'bought')
+  expect(f.said.at(-1)).toBe('bought')
+  expect(el.textContent).toContain('Анна говорит')
+  f.finishSpeech()
+  await wait(350)
+  expect(el.textContent).toContain('Слушаю')
+})
+
 test('transcripts that arrive while the teacher speaks are ignored', async () => {
   stubServer()
   const f = fakes()

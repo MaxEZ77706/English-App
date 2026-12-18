@@ -15,6 +15,8 @@ describe('scribe', () => {
     })
     expect(u.searchParams.getAll('secondary_languages')).toEqual(['ru'])
     expect(u.searchParams.has('multilang_mode')).toBe(false)
+    // Уверенность в каждом слове приходит только вместе с метками времени.
+    expect(u.searchParams.get('include_timestamps')).toBe('true')
   })
 
   it('encodes PCM as little-endian base64', () => {
@@ -57,6 +59,29 @@ describe('scribe', () => {
     const h2 = { onPartial: vi.fn(), onCommitted: vi.fn(), onError: vi.fn() }
     openScribe('t', h2, FakeWS as unknown as typeof WebSocket).close()
     expect(h2.onError).not.toHaveBeenCalled()
+  })
+
+  const w = (text: string, logprob: number) => ({ text, type: 'word', logprob })
+  const timed = (text: string) => ({
+    message_type: 'committed_transcript_with_timestamps',
+    text,
+    words: [w('I', -0.01), { text: ' ', type: 'spacing' }, w('bought', -2.3), { text: ' ', type: 'spacing' }, w('bread.', -0.05), w('купила', -3)],
+  })
+
+  it('reports English words heard with low confidence, and delivers each phrase once whichever message comes first', () => {
+    const h = { onPartial: vi.fn(), onCommitted: vi.fn(), onError: vi.fn(), onUnsure: vi.fn() }
+    openScribe('t', h, FakeWS as unknown as typeof WebSocket)
+    const ws = FakeWS.last
+    // Сначала обычный текст, потом он же с уверенностью по словам.
+    ws.msg({ message_type: 'committed_transcript', text: 'I bought bread. купила' })
+    ws.msg(timed('I bought bread. купила'))
+    expect(h.onCommitted).toHaveBeenCalledTimes(1)
+    expect(h.onUnsure).toHaveBeenCalledWith(['bought'], 'I bought bread. купила') // русские слова не в счёт
+    // Наоборот: сначала с уверенностью, потом обычный — фраза всё равно одна.
+    ws.msg(timed('I bought bread. купила'))
+    ws.msg({ message_type: 'committed_transcript', text: 'I bought bread. купила' })
+    expect(h.onCommitted).toHaveBeenCalledTimes(2)
+    expect(h.onUnsure).toHaveBeenCalledTimes(2)
   })
 })
 

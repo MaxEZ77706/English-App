@@ -28,6 +28,7 @@ type Item = {
   text: string
   hidden?: boolean // служебная реплика, открывающая урок
   correction?: Correction | null // undefined — ещё проверяем, null — ошибок нет
+  unsure?: string[] // английские слова, которые распознаны неуверенно
 }
 
 type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
@@ -580,6 +581,11 @@ export default function Voice({
         micRef.current?.setMuted(true)
         void answer(t.trim())
       },
+      onUnsure: (words, t) => {
+        if (stale()) return
+        const mine = [...itemsRef.current].reverse().find((it) => it.role === 'user' && !it.hidden)
+        if (mine && mine.text === t.trim()) patch(mine.id, { unsure: words })
+      },
       onError: (kind) => {
         if (stale()) return
         if (kind === 'session_time_limit_exceeded') return stopAll(LONG_LESSON)
@@ -764,6 +770,21 @@ export default function Voice({
                     {it.correction.fixed}
                   </div>
                   <div className="fix-why">{it.correction.explanation}</div>
+                </div>
+              )}
+              {it.unsure && it.unsure.length > 0 && (
+                <div className="unsure">
+                  <div className="unsure-label">Не совсем расслышала. Послушайте и скажите ещё раз чётко:</div>
+                  {running && phase === 'listening' && (
+                    <div className="unsure-words" lang="en">
+                      {it.unsure.map((w) => (
+                        <button key={w} type="button" className="slow-btn" onClick={() => repeatSlow(w)}>
+                          <Icon name="speaker" size={20} />
+                          {w}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>

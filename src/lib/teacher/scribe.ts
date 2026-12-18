@@ -5,6 +5,26 @@ export type ScribeHandlers = {
   onPartial(text: string): void
   onCommitted(text: string): void
   onError(kind: string): void
+  // Английские слова последней фразы, которые распознаны неуверенно (возможно, сказаны неразборчиво).
+  onUnsure?(words: string[], text: string): void
+}
+
+// Уверенность модели в слове: logprob ниже порога (вероятность меньше ~30%) — слово расслышано плохо.
+const UNSURE_LOGPROB = -1.2
+const MAX_UNSURE = 3
+
+type Word = { text?: unknown; type?: unknown; logprob?: unknown }
+
+export function unsureWords(words: unknown): string[] {
+  if (!Array.isArray(words)) return []
+  const out: string[] = []
+  for (const w of words as Word[]) {
+    if (w?.type !== 'word' || typeof w.text !== 'string' || typeof w.logprob !== 'number') continue
+    const clean = w.text.replace(/[^a-z']/gi, '')
+    if (clean.length < 2 || !/^[a-z']+$/i.test(w.text.replace(/[.,!?;:"]/g, ''))) continue
+    if (w.logprob < UNSURE_LOGPROB && !out.includes(clean)) out.push(clean)
+  }
+  return out.slice(0, MAX_UNSURE)
 }
 
 export type Scribe = { send(pcm: Int16Array): void; close(): void }
@@ -17,6 +37,7 @@ export function scribeUrl(token: string): string {
     commit_strategy: 'vad',
     vad_silence_threshold_secs: '1.5',
     language_code: 'en',
+    include_timestamps: 'true',
   })
   q.append('secondary_languages', 'ru')
   return `wss://api.elevenlabs.io/v1/speech-to-text/realtime?${q}`
@@ -42,6 +63,7 @@ export function openScribe(
   const ws = new WS(scribeUrl(token))
   let closedByUs = false
   let failed = false
+  let last: { text: string; type: string } | null = null
   const fail = (kind: string) => {
     if (closedByUs || failed) return
     failed = true
@@ -53,7 +75,7 @@ export function openScribe(
     }
   }
   ws.onmessage = (e: MessageEvent) => {
-    let m: { message_type?: unknown; text?: unknown }
+    let m: { message_type?: unknown; text?: unknown; words?: unknown }
     try {
       m = JSON.parse(String(e.data))
     } catch {
@@ -62,8 +84,16 @@ export function openScribe(
     const type = typeof m.message_type === 'string' ? m.message_type : ''
     const text = typeof m.text === 'string' ? m.text : ''
     if (type === 'partial_transcript') h.onPartial(text)
-    else if (type === 'committed_transcript') h.onCommitted(text)
-    else if (ERROR_TYPE.test(type)) fail(type)
+    else if (type === 'committed_transcript' || type === 'committed_transcript_with_timestamps') {
+      // Фраза приходит дважды: обычным текстом и с уверенностью по словам, в любом порядке. Отдаём её один раз.
+      const twin = last !== null && last.text === text && last.type !== type
+      last = twin ? null : { text, type }
+      if (!twin) h.onCommitted(text)
+      if (type === 'committed_transcript_with_timestamps') {
+        const unsure = unsureWords(m.words)
+        if (unsure.length) h.onUnsure?.(unsure, text)
+      }
+    } else if (ERROR_TYPE.test(type)) fail(type)
   }
   ws.onerror = () => fail('connection')
   ws.onclose = () => fail('closed')
