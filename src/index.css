@@ -195,6 +195,11 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .flash-heard { margin: 0; font-size: 19px; font-weight: 600; text-align: center; }
 .flash-heard.ok { color: var(--ok); }
 .flash-heard.no { color: var(--muted); }
+.history-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.history-title { display: block; font-weight: 600; }
+.history-when { display: block; font-size: 16px; color: var(--muted); }
+.history-lines { display: flex; flex-direction: column; gap: 12px; }
+.history .line.teacher { display: flex; flex-direction: column; align-items: flex-start; font-size: 19px; line-height: 27px; }
 .lesson-summary { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; font-size: 18px; line-height: 25px; }
 .lesson-summary h2 { margin: 0; font-size: 21px; }
 .lesson-summary p { margin: 0; }

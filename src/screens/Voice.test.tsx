@@ -808,3 +808,26 @@ test('a scene shows the task, sends the role-play opener and asks for no new wor
   expect(opener).not.toContain('чай') // без разминки
   expect(topicWords).not.toHaveBeenCalled()
 })
+
+test('a finished voice lesson is saved to history and can be opened from the empty lesson screen', async () => {
+  localStorage.clear()
+  talkReplies = [['Hello! How are you?'], ['Good! ', 'What did you do today?']]
+  stubServer()
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  f.finishSpeech()
+  await wait(350)
+  act(() => f.scribe().onCommitted('I am fine'))
+  await flush()
+  click(el, 'Закончить')
+  const h = JSON.parse(localStorage.getItem('history')!)
+  expect(h[0].title).toBe('Свободный разговор')
+  expect(h[0].lines.map((l: { text: string }) => l.text)).toContain('I am fine')
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  click(el, 'Новый урок')
+  click(el, 'Прошлые уроки')
+  expect(el.textContent).toContain('Прошлые уроки')
+  expect(el.textContent).toContain('Свободный разговор')
+})

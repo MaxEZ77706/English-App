@@ -7,7 +7,9 @@ import { fetchTopicWords } from '../lib/api'
 import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, sceneStart, type Mood, type Correction, type Recall, type TopicWord } from '../lib/prompt'
 import { lessonTopicName, type Lesson } from '../data/lessons'
 import { reviewWords, saveResult, starsFor } from '../lib/lessons'
+import { loadHistory, saveLesson } from '../lib/history'
 import { addMistake } from '../lib/mistakes'
+import History from './History'
 import { lessonSummary, type Summary } from '../lib/summary'
 import { addTopicWords, loadWords, saveWords } from '../lib/storage'
 import { review, warmupWords } from '../lib/srs'
@@ -141,6 +143,8 @@ export default function Voice({
   const [interim, setInterim] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
+  const convIdRef = useRef(crypto.randomUUID()) // один разговор — одна запись в истории
   const beginner = profile.level === 'A1' || profile.level === 'A2'
   const [showTr, setShowTr] = useState(beginner)
   const [tr, setTr] = useState<Record<number, string>>({})
@@ -330,6 +334,15 @@ export default function Voice({
       const words = wordsRef.current?.words ?? []
       const texts = itemsRef.current.filter((it) => it.role === 'assistant').map((it) => it.text)
       setSummary(lessonSummary(itemsRef.current, words.length ? heardWords(words, texts).size : 0))
+      const lines = itemsRef.current
+        .filter((it) => !it.hidden && it.text.trim())
+        .map((it) => (it.correction ? { role: it.role, text: it.text, fixed: it.correction.fixed } : { role: it.role, text: it.text }))
+      if (lines.some((x) => x.role === 'user')) {
+        const tp = topicRef.current
+        const lp = lessonRef.current
+        const title = lp ? `Урок ${lp.n}: ${lp.ru}` : tp?.scene ? `Сценка: ${tp.ru}` : tp ? `Тема: ${tp.ru}` : 'Свободный разговор'
+        saveLesson({ id: convIdRef.current, at: Date.now(), title, lines })
+      }
       const secs = startedAtRef.current > 0 ? (Date.now() - startedAtRef.current) / 1000 : 0
       if (secs > 0) addPractice(secs)
       const l = lessonRef.current
@@ -672,6 +685,7 @@ export default function Voice({
   }
 
   function resetConversation() {
+    convIdRef.current = crypto.randomUUID()
     setAll([])
     setLessonWords(null)
     wordsRef.current = null
@@ -707,6 +721,8 @@ export default function Voice({
   const heard = heardWords(boardWords, botTexts)
   const current = heardWords(boardWords, botTexts.slice(-1))
   const lastBot = [...visible].reverse().find((it) => it.role === 'assistant')?.id
+
+  if (showHistory && !running) return <History onClose={() => setShowHistory(false)} />
 
   return (
     <div className={`chat call ${running ? 'on' : 'off'}`}>
@@ -771,6 +787,11 @@ export default function Voice({
               голосом по-английски.
             </p>
             <p>Не знаете слово — скажите его по-русски, Анна подскажет. Закончили фразу — просто помолчите секунду.</p>
+            {loadHistory().length > 0 && (
+              <button type="button" className="call-new" onClick={() => setShowHistory(true)}>
+                Прошлые уроки
+              </button>
+            )}
           </div>
         )}
         {visible.map((it) =>
