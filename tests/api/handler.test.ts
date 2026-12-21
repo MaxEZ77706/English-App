@@ -59,10 +59,10 @@ describe('handle', () => {
     expect(msgs.at(-1).content).toBe('last')
   })
 
-  it('rejects a message over 4000 chars but accepts exactly 4000 (a textbook lesson plan is long)', async () => {
+  it('rejects a message over 8000 chars but accepts exactly 8000 (a textbook lesson plan is long)', async () => {
     const mk = (n: number) => ({ profile, messages: [{ role: 'user', content: 'a'.repeat(n) }] })
-    expect((await handle({ body: mk(4000) }, deps())).status).toBe(200)
-    expect((await handle({ body: mk(4001) }, deps())).status).toBe(400)
+    expect((await handle({ body: mk(8000) }, deps())).status).toBe(200)
+    expect((await handle({ body: mk(8001) }, deps())).status).toBe(400)
   })
 
   it('accepts assistant messages up to 4000 chars but rejects 4001', async () => {
@@ -79,20 +79,20 @@ describe('handle', () => {
     expect((await handle({ body: mk(4001) }, deps())).status).toBe(400)
   })
 
-  it('drops oldest messages when total exceeds 16000 chars, keeping a user first', async () => {
+  it('drops oldest messages when total exceeds 24000 chars, keeping a user first', async () => {
     const messages = Array.from({ length: 9 }, (_, i) => ({
       role: i % 2 === 0 ? 'user' : 'assistant',
-      content: String(i).repeat(2000),
-    })) // 18000 chars, ends with user
+      content: String(i).repeat(3000),
+    })) // 27000 chars, ends with user
     const d = deps()
     const r = await handle({ body: { profile, messages } }, d)
     expect(r.status).toBe(200)
     const msgs = (d.callModel as ReturnType<typeof vi.fn>).mock.calls[0][1]
-    // dropping m0 gives 16000 (ok), which starts with an assistant -> dropped too
+    // dropping m0 gives 24000 (ok), which starts with an assistant -> dropped too
     expect(msgs[0].role).toBe('user')
     expect(msgs[0].content[0]).toBe('2')
     expect(msgs.at(-1).content[0]).toBe('8')
-    expect(msgs.reduce((n: number, m: { content: string }) => n + m.content.length, 0)).toBeLessThanOrEqual(16000)
+    expect(msgs.reduce((n: number, m: { content: string }) => n + m.content.length, 0)).toBeLessThanOrEqual(24000)
   })
 
   it('returns 502 upstream when model throws, without leaking details', async () => {

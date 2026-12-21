@@ -270,7 +270,7 @@ ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
     words.length
       ? `Words of this lesson from the textbook, one at a time, in this order: ${list}. They are shown on the screen. Use each in a simple sentence and let the student say it.`
       : 'Teach 8-10 useful words for this topic one at a time.',
-    `Grammar of this lesson, one point at a time: ${grammar}. Explain each point in Russian in one or two short sentences, give the example, then ask the student to make her own short sentence with it.`,
+    `Grammar of this lesson, one point at a time, each over several short turns: ${grammar}. For each point teach the rule, not just the ready form: in simple Russian explain what it means and exactly how the form is built — which part of the word to take (the stem without 다), how to choose between the variants and why. Show it step by step on two or three words of this lesson, then give the student another word, ask her to build the form herself and check her answer. Never give only a ready form like 먹어요 without explaining how it is made.`,
     `Pronunciation: ${b.sound}. Explain it in one or two Russian sentences and let the student repeat one example word.`,
     `Model dialogue: read it line by line, then ask the student to say the lines of one speaker: ${dialogue}.`,
     `Role-play: ${lesson.scene} Keep it short and simple, a few turns, using the words and grammar of this lesson.`,
