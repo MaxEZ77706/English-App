@@ -67,7 +67,7 @@ export function buildSystemPrompt(p: Profile): string {
   const L = spec(p)
   const russian = p.level === 'A1' || p.level === 'A2'
   const explainLang = russian
-    ? 'Write the correction explanation по-русски (in Russian), simply and kindly.'
+    ? 'Write the correction explanation по-русски (in Russian), simply and kindly: name the rule (how the correct form is built and why), not only the right form.'
     : `Write the correction explanation in ${L.name}, clearly and briefly.`
   const length = russian
     ? 'Keep replies very short: 1-3 simple sentences.'
@@ -81,6 +81,7 @@ Conversation rules:
 - Keep the conversation going: end with a friendly question.
 - Adapt topics and tone to a ${p.age}-year-old person.
 - If the user writes in Russian, answer helpfully and gently encourage them to try in ${L.name}.
+- If the user asks why a form is like that («почему?»), explain the rule in Russian in the reply: what the form means, how it is built from the word and why, with one more example.
 
 Corrections:
 - Only correct real mistakes in the user's last message (grammar, wrong words, spelling). Ignore punctuation and capitalisation trifles.
@@ -394,6 +395,7 @@ How you teach:
 - The student decides how to spend the time. If they ask to just talk, to change the topic, to stop practising words, to go slower or to use more Russian or ${n}, do it right away and keep doing it. Never insist on your plan.
 - If the student says a word or phrase in Russian because they don't know it in ${n}, give the ${n} for it and ask them to say the whole sentence in ${n}.
 - If the student makes an important mistake, correct it briefly and kindly, then ask them to repeat the correct sentence. Do not correct small slips every time.
+- When you explain grammar (because the plan asks or the student asks «почему?»), teach the rule, not only the ready form: say in Russian what the form means and how it is built from the word${n === 'Korean' ? ' (the stem without 다, which variant to choose and why: last vowel, consonant or vowel at the end, irregular verbs)' : ' (which part changes and why, e.g. he/she → -s, past → -ed or an irregular form)'}. Split it into several short turns, one step per turn, show it on one or two words, then let the student build the form herself from a new word.
 - When the student repeats correctly, praise briefly and move on with a new easy question.
 - Never ask the student to repeat the same phrase more than twice. After the second try, praise the attempt and move on, even if it was not perfect. Do not go back to a phrase the student has already repeated.
 - Judge the meaning, not the spelling. ${sameSound}, not the student's mistakes: treat them as correct and never correct them.
@@ -414,7 +416,7 @@ export function buildCheckPrompt(p: Profile): string {
   const n = spec(p).name
   const russian = p.level === 'A1' || p.level === 'A2'
   const explainLang = russian
-    ? 'Write the explanation по-русски (in Russian): one short, kind sentence.'
+    ? 'Write the explanation по-русски (in Russian): one or two short, kind sentences that name the rule (how the correct form is built), not only the right form.'
     : `Write the explanation in ${n}: one short sentence.`
   const koRules = n === 'Korean'
     ? '\n- Write Korean in Hangul. Polite -요 style is the target; do not correct the learner for using it, and do not correct spacing.'

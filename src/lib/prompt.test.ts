@@ -1,5 +1,5 @@
 import { describe, it, expect, test } from 'vitest'
-import { buildSystemPrompt, buildWordsPrompt, chatStart, cleanDone, cleanReply, lessonPlan, lessonStart, LESSON_START, sceneStart, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
+import { buildCheckPrompt, buildSystemPrompt, buildWordsPrompt, chatStart, cleanDone, cleanReply, lessonPlan, lessonStart, LESSON_START, sceneStart, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
 
 describe('buildSystemPrompt', () => {
   it('A1 asks for Russian explanations and includes age', () => {
@@ -410,5 +410,17 @@ describe('textbook lessons', () => {
     expect(t).toContain('Hangul alphabet lesson')
     expect(t).toContain('ㅏ (а)')
     expect(t).not.toContain('Grammar')
+  })
+})
+
+describe('grammar is taught as a rule', () => {
+  const ko = { age: 64, level: 'A1' as const, lang: 'ko' as const }
+  test('voice lessons, chat and phrase checks ask for the rule, not only the ready form', () => {
+    expect(buildVoicePrompt(ko)).toContain('teach the rule, not only the ready form')
+    expect(buildVoicePrompt(ko)).toContain('the stem without 다')
+    expect(buildVoicePrompt({ age: 64, level: 'A2' })).toContain('past → -ed')
+    expect(buildSystemPrompt(ko)).toContain('If the user asks why a form is like that')
+    expect(buildSystemPrompt(ko)).toContain('name the rule')
+    expect(buildCheckPrompt(ko)).toContain('name the rule')
   })
 })
