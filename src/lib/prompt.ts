@@ -1,4 +1,4 @@
-import { currentTarget, type Target } from './target'
+import { currentTarget, type Target } from './target.js' // сервер (Node) требует расширение
 import type { Profile } from './types'
 
 // Язык урока: английский (Анна) или корейский (Сора). Всё, что зависит от языка, — здесь.
