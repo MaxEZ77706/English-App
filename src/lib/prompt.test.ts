@@ -400,6 +400,7 @@ describe('textbook lessons', () => {
     expect(t).toContain('Pronunciation: Связывание звуков (연음)')
     expect(t).toContain('Ольга: 뭐 먹고 싶어요?')
     expect(t).toContain('ттоккук')
+    expect(t).toContain('(Ольга) are characters, not the student')
     expect(t).toContain('[[done')
   })
 
