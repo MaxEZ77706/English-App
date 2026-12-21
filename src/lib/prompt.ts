@@ -261,8 +261,9 @@ function bookPlan(
     return `[The student has just joined a Hangul alphabet lesson: "${lesson.en}". Lead it step by step, one short turn at a time:
 ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
   }
-  const grammar = b.grammar.map((g) => `${g.form} — ${g.ru} Example: ${g.example} (${g.exampleRu})`).join('; ')
-  const dialogue = b.dialogue.map((d) => `${d.who}: ${d.ko} (${d.ru})`).join(' / ')
+  // Переводы примеров и реплик не передаём: план должен уместиться в лимит сервера, перевести Сора может сама.
+  const grammar = b.grammar.map((g) => `${g.form} — ${g.ru} Example: ${g.example}`).join('; ')
+  const dialogue = b.dialogue.map((d) => `${d.who}: ${d.ko}`).join(' / ')
   const steps = [
     `Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}». Say that this is lesson ${lesson.n} of the textbook and it starts on page ${b.page}, so she can open the book there.`,
     ...(warm.length ? [`Warm-up: ${warmupStep(warm)}`] : []),

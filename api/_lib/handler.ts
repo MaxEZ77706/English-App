@@ -19,7 +19,7 @@ export type Result = { status: number; json: unknown }
 const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2']
 const MAX_MESSAGES = 20
 // Реплики ассистента приходят как JSON (reply + correction + newWords), поэтому лимит выше.
-const MAX_USER_CHARS = 2000
+const MAX_USER_CHARS = 4000 // план урока по книге (слова, грамматика, диалог) длиннее 2000 знаков
 const MAX_ASSISTANT_CHARS = 4000
 const MAX_TOTAL_CHARS = 16000
 const MAX_CHECK_CHARS = 500

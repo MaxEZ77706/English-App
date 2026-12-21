@@ -398,7 +398,7 @@ describe('textbook lessons', () => {
     expect(t).toContain('불고기 (пулькоги)')
     expect(t).toContain('-고 싶다 — хочу что-то сделать. Example: 비빔밥을 먹고 싶어요.')
     expect(t).toContain('Pronunciation: Связывание звуков (연음)')
-    expect(t).toContain('Ольга: 뭐 먹고 싶어요? (Что хотите поесть?)')
+    expect(t).toContain('Ольга: 뭐 먹고 싶어요?')
     expect(t).toContain('ттоккук')
     expect(t).toContain('[[done')
   })

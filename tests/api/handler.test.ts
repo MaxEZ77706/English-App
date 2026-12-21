@@ -59,10 +59,10 @@ describe('handle', () => {
     expect(msgs.at(-1).content).toBe('last')
   })
 
-  it('rejects a message over 2000 chars but accepts exactly 2000', async () => {
+  it('rejects a message over 4000 chars but accepts exactly 4000 (a textbook lesson plan is long)', async () => {
     const mk = (n: number) => ({ profile, messages: [{ role: 'user', content: 'a'.repeat(n) }] })
-    expect((await handle({ body: mk(2000) }, deps())).status).toBe(200)
-    expect((await handle({ body: mk(2001) }, deps())).status).toBe(400)
+    expect((await handle({ body: mk(4000) }, deps())).status).toBe(200)
+    expect((await handle({ body: mk(4001) }, deps())).status).toBe(400)
   })
 
   it('accepts assistant messages up to 4000 chars but rejects 4001', async () => {
