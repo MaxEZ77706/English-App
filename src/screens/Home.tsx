@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Picture } from '../components/Board'
 import Face from '../components/Face'
 import Icon from '../components/Icon'
-import { DIALOGUES, type Dialogue } from '../data/dialogues'
-import { SCENES } from '../data/scenes'
+import { courseDialogues, courseLessons, courseScenes } from '../data/content'
+import type { Dialogue } from '../data/dialogues'
 import Listening from './Listening'
 import { TOPICS, type Topic } from '../data/topics'
 import { DAILY_GOAL_MIN, lastWeek, loadActivity, minutesOn, streak } from '../lib/activity'
@@ -11,7 +11,7 @@ import { readAloud } from '../lib/readAloud'
 import { addTopic, loadTopics, loadWords, removeTopic } from '../lib/storage'
 import { wordOfDay } from '../lib/wordOfDay'
 import { MAX_TOPIC_CHARS } from '../data/topics'
-import { LESSONS, SECTIONS, type Lesson } from '../data/lessons'
+import { SECTIONS, type Lesson } from '../data/lessons'
 import { isOpen, loadProgress, nextLesson, passedCount } from '../lib/lessons'
 
 function greeting(h: number): string {
@@ -169,7 +169,7 @@ export default function Home({
         <div className="lessons-head">
           <h2 id="lessons-h" className="home-h2">Уроки</h2>
           <span className="lessons-count">
-            Пройдено {passedCount(progress)} из {LESSONS.length}
+            Пройдено {passedCount(progress)} из {courseLessons().length}
           </span>
         </div>
         {next ? (
@@ -198,7 +198,7 @@ export default function Home({
                   {i + 1}. {sec}
                 </h3>
                 <ul>
-                  {LESSONS.filter((l) => l.section === sec).map((l) => {
+                  {courseLessons().filter((l) => l.section === sec).map((l) => {
                     const r = progress[l.id]
                     const open = isOpen(l, progress)
                     return (
@@ -312,7 +312,7 @@ export default function Home({
       <h2 className="home-h2">Сценки</h2>
       <p className="hint">Анна играет роль: официанта, врача, продавца. Ваша задача — договориться по-английски.</p>
       <ul className="topics">
-        {SCENES.map((s) => (
+        {courseScenes().map((s) => (
           <li key={s.id}>
             <button type="button" className="topic" onClick={() => onTalk(s)}>
               <Icon name={s.icon} size={20} />
@@ -325,7 +325,7 @@ export default function Home({
       <h2 className="home-h2">Тренировка на слух</h2>
       <p className="hint">Короткие диалоги: послушайте, можно медленнее, а текст откройте, только если не поняли.</p>
       <ul className="topics">
-        {DIALOGUES.map((d) => (
+        {courseDialogues().map((d) => (
           <li key={d.id}>
             <button
               type="button"

@@ -1,0 +1,31 @@
+import { SECTIONS, type Lesson } from '../lessons'
+
+// Курс корейского: те же 20 уроков в 4 разделах, что и английский, но про жизнь в Корее.
+// Образцы — вежливая речь на -요, уровень для начинающих.
+const s1 = SECTIONS[0]
+const s2 = SECTIONS[1]
+const s3 = SECTIONS[2]
+const s4 = SECTIONS[3]
+
+export const LESSONS_KO: Lesson[] = [
+  { id: 'k01', n: 1, section: s1, ru: 'Знакомство', en: 'Meeting people: name and where you are from', goal: 'Научимся знакомиться и рассказывать, откуда вы', pattern: '제 이름은 올가예요. 러시아에서 왔어요.', scene: 'You meet the student at a family party in Seoul. Introduce yourself and ask their name and where they are from.' },
+  { id: 'k02', n: 2, section: s1, ru: 'Моя семья', en: 'My family', goal: 'Научимся рассказывать о семье', pattern: '아들 하나하고 손주 둘이 있어요.', scene: 'You are a new Korean friend. Ask the student about their family: children, grandchildren, brothers and sisters.' },
+  { id: 'k03', n: 3, section: s1, ru: 'Мой дом', en: 'My home and rooms', goal: 'Научимся описывать свой дом', pattern: '우리 집에 큰 부엌이 있어요.', scene: 'You are a friend who has never visited. Ask the student what their apartment is like and what rooms it has.' },
+  { id: 'k04', n: 4, section: s1, ru: 'Мой день', en: 'My daily routine', goal: 'Научимся рассказывать, как проходит день', pattern: '일곱 시에 일어나서 아침을 먹어요.', scene: 'You are a friend. Ask the student what they do in the morning, in the afternoon and in the evening.' },
+  { id: 'k05', n: 5, section: s1, ru: 'Повторение: о себе', en: 'Review: talking about yourself', goal: 'Повторим, как рассказывать о себе', pattern: '제 이름은… …이 있어요. …시에 일어나요.', scene: 'You meet the student for the first time at a community centre in Seoul. Ask about their name, family, home and day, one question at a time.', review: true },
+  { id: 'k06', n: 6, section: s2, ru: 'В кафе', en: 'At a cafe: ordering food and drinks', goal: 'Научимся заказывать еду и напитки', pattern: '커피 한 잔 주세요.', scene: 'You are a friendly waiter in a café in Seoul. Greet the student, take their order and bring the bill in won.' },
+  { id: 'k07', n: 7, section: s2, ru: 'В магазине', en: 'At a shop: asking the price', goal: 'Научимся спрашивать цену и покупать', pattern: '이 빵 얼마예요?', scene: 'You are a shop assistant in a small neighbourhood store in Seoul. The student buys a few things and asks the prices in won.' },
+  { id: 'k08', n: 8, section: s2, ru: 'Готовим дома', en: 'Cooking at home: food and ingredients', goal: 'Научимся говорить о продуктах и готовке', pattern: '계란이 필요해요. 우유 있어요?', scene: 'You and the student are cooking doenjang soup together. Ask what is in the fridge and what you need to buy.' },
+  { id: 'k09', n: 9, section: s2, ru: 'Одежда', en: 'Buying clothes: size and colour', goal: 'Научимся выбирать и мерить одежду', pattern: '입어 봐도 돼요?', scene: 'You are a shop assistant in a clothes shop at Dongdaemun market. Help the student choose a sweater: size, colour and fitting room.' },
+  { id: 'k10', n: 10, section: s2, ru: 'Повторение: еда и покупки', en: 'Review: food and shopping', goal: 'Повторим, как заказывать и покупать', pattern: '…주세요. …얼마예요? 입어 봐도 돼요?', scene: 'You are a seller at a stall in Namdaemun market that sells food and clothes. The student buys several things.', review: true },
+  { id: 'k11', n: 11, section: s3, ru: 'Как пройти', en: 'Asking for directions in a city', goal: 'Научимся спрашивать дорогу', pattern: '실례합니다. 우체국이 어디예요?', scene: 'You are a passer-by in a street in Seoul. The student asks you the way to the post office and the subway station.' },
+  { id: 'k12', n: 12, section: s3, ru: 'Транспорт', en: 'Public transport: bus, subway, T-money', goal: 'Научимся ездить на автобусе и метро', pattern: '몇 번 버스가 시내에 가요?', scene: 'You work at a subway station information desk in Seoul. Help the student top up a T-money card and say which bus or line to take.' },
+  { id: 'k13', n: 13, section: s3, ru: 'Гостиница', en: 'At a hotel: check-in and problems', goal: 'Научимся заселяться в гостиницу', pattern: '이틀 예약했어요.', scene: 'You are a hotel receptionist in Busan. Check the student in, give the room number and answer their questions.' },
+  { id: 'k14', n: 14, section: s3, ru: 'Аэропорт', en: 'At the airport: check-in and boarding', goal: 'Научимся проходить регистрацию в аэропорту', pattern: '체크인 카운터가 어디예요?', scene: 'You work at the check-in desk at Incheon Airport. Ask for the passport, luggage and seat, then say the gate.' },
+  { id: 'k15', n: 15, section: s3, ru: 'Повторение: город и поездки', en: 'Review: city and travel', goal: 'Повторим, как путешествовать', pattern: '…어디예요? 몇 번 버스…? 예약했어요.', scene: 'The student is a tourist in Seoul. You are a friendly local helping with directions, transport and a hotel.', review: true },
+  { id: 'k16', n: 16, section: s4, ru: 'У врача', en: 'At the doctor: health problems', goal: 'Научимся рассказывать врачу, что болит', pattern: '머리가 아프고 목도 아파요.', scene: 'You are a doctor at a small clinic in Seoul. Ask the student what the problem is, how long it has been and give simple advice.' },
+  { id: 'k17', n: 17, section: s4, ru: 'Погода и планы', en: 'Weather and plans: future with -(으)ㄹ 거예요', goal: 'Научимся говорить о погоде и планах', pattern: '날씨가 좋아서 공원에 갈 거예요.', scene: 'You are a neighbour. Talk about the weather today and ask the student about their plans for the weekend.' },
+  { id: 'k18', n: 18, section: s4, ru: 'Прошлые выходные', en: 'Last weekend: past tense -았/었어요', goal: 'Научимся рассказывать о прошлом', pattern: '지난 일요일에 공원에 가서 친구를 만났어요.', scene: 'You are a friend. Ask the student what they did last weekend and react with interest.' },
+  { id: 'k19', n: 19, section: s4, ru: 'Разговор по телефону', en: 'Phone calls: calling and booking', goal: 'Научимся говорить по телефону', pattern: '여보세요? 금요일에 예약하고 싶어요.', scene: 'You answer the phone at a hair salon in Seoul. The student calls to book an appointment for Friday.' },
+  { id: 'k20', n: 20, section: s4, ru: 'Итоговый урок', en: 'Final review of the course', goal: 'Повторим всё, что выучили', pattern: '제 이름은… …주세요. …어디예요? 머리가 아파요.', scene: 'You are a friendly Korean woman meeting the student on holiday in Jeju. Talk about family, food, travel and plans.', review: true },
+]

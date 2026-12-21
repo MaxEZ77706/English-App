@@ -7,8 +7,13 @@ const VOICE_SEED = 4242
 
 // Голос говорит на чужом языке со своим родным акцентом, поэтому русские куски можно озвучивать
 // отдельным русским голосом (ELEVENLABS_VOICE_ID_RU). Без него всё читает основной голос.
-export function pickVoice(env: { ELEVENLABS_VOICE_ID?: string; ELEVENLABS_VOICE_ID_RU?: string }, lang?: 'ru' | 'en'): string {
+// Корейский читает свой голос (учительница Сора, ELEVENLABS_VOICE_ID_KO); без него — основной голос.
+export function pickVoice(
+  env: { ELEVENLABS_VOICE_ID?: string; ELEVENLABS_VOICE_ID_RU?: string; ELEVENLABS_VOICE_ID_KO?: string },
+  lang?: 'ru' | 'en' | 'ko',
+): string {
   const main = env.ELEVENLABS_VOICE_ID || DEFAULT_VOICE_ID
+  if (lang === 'ko' && env.ELEVENLABS_VOICE_ID_KO) return env.ELEVENLABS_VOICE_ID_KO
   return lang === 'ru' && env.ELEVENLABS_VOICE_ID_RU ? env.ELEVENLABS_VOICE_ID_RU : main
 }
 
@@ -30,7 +35,7 @@ export async function synthesize(
   voiceId: string,
   text: string,
   signal?: AbortSignal,
-  lang?: 'ru' | 'en',
+  lang?: 'ru' | 'en' | 'ko',
   slow = false,
 ): Promise<ArrayBuffer> {
   const res = await fetch(`${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}/stream?output_format=mp3_44100_64`, {

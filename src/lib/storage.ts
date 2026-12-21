@@ -1,12 +1,13 @@
 import { MAX_CUSTOM_TOPICS, makeTopic, TOPICS, type Topic } from '../data/topics'
 import { isStockPhoto } from './prompt'
+import { currentTarget, keyFor } from './target'
 import type { ChatMsg, Profile, Word } from './types'
 
 const K = { profile: 'profile', words: 'words', chat: 'chat', seeded: 'seeded', topics: 'topics' }
 
 function read<T>(key: string, fallback: T): T {
   try {
-    const raw = localStorage.getItem(key)
+    const raw = localStorage.getItem(keyFor(key))
     if (raw === null) return fallback
     const v = JSON.parse(raw)
     return v === null || v === undefined ? fallback : (v as T)
@@ -18,7 +19,7 @@ function read<T>(key: string, fallback: T): T {
 // Возвращает false, если память устройства заполнена или запись запрещена (никогда не бросает).
 function write(key: string, value: unknown): boolean {
   try {
-    localStorage.setItem(key, JSON.stringify(value))
+    localStorage.setItem(keyFor(key), JSON.stringify(value))
     return true
   } catch {
     return false
@@ -30,7 +31,10 @@ export const STORAGE_FULL = 'Не удалось сохранить: памят�
 
 export function loadProfile(): Profile | null {
   const p = read<Profile | null>(K.profile, null)
-  return p && typeof p === 'object' ? p : null
+  // Язык профиля — всегда текущий выбранный: по нему сервер выбирает учителя и язык урока.
+  if (!p || typeof p !== 'object') return null
+  const t = currentTarget()
+  return t === 'ko' ? { ...p, lang: 'ko' } : (({ lang: _l, ...rest }) => rest)(p)
 }
 export const saveProfile = (p: Profile): boolean => write(K.profile, p)
 

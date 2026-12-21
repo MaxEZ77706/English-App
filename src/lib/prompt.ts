@@ -1,4 +1,27 @@
+import { currentTarget, type Target } from './target'
 import type { Profile } from './types'
+
+// Язык урока: английский (Анна) или корейский (Сора). Всё, что зависит от языка, — здесь.
+type LangSpec = {
+  name: string // English / Korean
+  teacher: string
+  script: string // как писать изучаемый язык
+  style: string // дополнительное правило речи
+  ex: { ru: string; tl: string; q: string; ask: string; qRu: string }
+}
+const SPECS: Record<Target, LangSpec> = {
+  en: {
+    name: 'English', teacher: 'Anna', script: 'Latin letters', style: '',
+    ex: { ru: 'я люблю чай', tl: 'I like tea', q: 'What do you eat for breakfast?', ask: 'я люблю кофе', qRu: 'Что вы едите на завтрак?' },
+  },
+  ko: {
+    name: 'Korean', teacher: 'Sora', script: 'Hangul (Korean letters), never romanization or Russian letters',
+    style: 'Use polite, friendly 해요-style Korean (sentences ending in -요), the way you would speak to an older person you respect. ',
+    ex: { ru: 'я люблю чай', tl: '차를 좋아해요', q: '아침에 뭐 먹어요?', ask: 'я люблю кофе', qRu: 'Что вы едите утром?' },
+  },
+}
+// Профиль (на сервере) или выбранный язык (в браузере, для служебных реплик).
+const spec = (p?: Profile): LangSpec => SPECS[p ? (p.lang === 'ko' ? 'ko' : 'en') : currentTarget()]
 
 export type ParsedReply = {
   reply: string
@@ -40,22 +63,23 @@ export const UNREADABLE_REPLY =
   'Не удалось прочитать ответ. Нажмите «Новый разговор» или попробуйте ещё раз.'
 
 export function buildSystemPrompt(p: Profile): string {
+  const L = spec(p)
   const russian = p.level === 'A1' || p.level === 'A2'
   const explainLang = russian
     ? 'Write the correction explanation по-русски (in Russian), simply and kindly.'
-    : 'Write the correction explanation in English, clearly and briefly.'
+    : `Write the correction explanation in ${L.name}, clearly and briefly.`
   const length = russian
     ? 'Keep replies very short: 1-3 simple sentences.'
     : 'Keep replies concise: 2-4 sentences.'
 
-  return `You are a warm, patient English conversation partner. The user is ${p.age} years old and their English level is ${p.level} (CEFR).
+  return `You are ${L.teacher}, a warm, patient ${L.name} conversation partner. The user is ${p.age} years old and their ${L.name} level is ${p.level} (CEFR).
 
 Conversation rules:
-- Always write the "reply" in English, simplified to the ${p.level} level (vocabulary and grammar).
+- Always write the "reply" in ${L.name}, simplified to the ${p.level} level (vocabulary and grammar). ${L.style}Write ${L.name} in ${L.script}.
 - ${length}
 - Keep the conversation going: end with a friendly question.
 - Adapt topics and tone to a ${p.age}-year-old person.
-- If the user writes in Russian, answer helpfully and gently encourage them to try in English.
+- If the user writes in Russian, answer helpfully and gently encourage them to try in ${L.name}.
 
 Corrections:
 - Only correct real mistakes in the user's last message (grammar, wrong words, spelling). Ignore punctuation and capitalisation trifles.
@@ -141,26 +165,29 @@ export const CHECK_SCHEMA = {
 
 // Первая «реплика ученика»: модель не может начать диалог сама, поэтому урок открывает служебная фраза.
 // Свободный разговор (без темы и урока): живая беседа, а не урок.
-export const LESSON_START = `[The student has just joined the voice lesson in free conversation mode. This is not a lesson: there is no plan, no topic and no new words. Talk like two friends on the phone.
+export const lessonStartFree = (n = spec().name) => `[The student has just joined the voice lesson in free conversation mode. This is not a lesson: there is no plan, no topic and no new words. Talk like two friends on the phone.
 - Greet the student warmly and ask one easy, friendly question about their life, for example how their day is going.
 - Follow the student: talk about whatever they want, ask about their life, family, hobbies and plans, and share a little about yourself.
-- Do not teach new words, do not quiz the student and never ask "how do you say ... in English". Do not give exercises.
-- Help with English only when it is needed: if the student says something in Russian, give the English for it in one short sentence and carry on with the conversation. If they make an important mistake, say the right phrase once, briefly, and carry on. Do not ask them to repeat.]`
+- Do not teach new words, do not quiz the student and never ask "how do you say ... in ${n}". Do not give exercises.
+- Help with ${n} only when it is needed: if the student says something in Russian, give the ${n} for it in one short sentence and carry on with the conversation. If they make an important mistake, say the right phrase once, briefly, and carry on. Do not ask them to repeat.]`
+// Английский вариант: прежнее имя, им пользуются тесты и старый код.
+export const LESSON_START = lessonStartFree('English')
 
 // Начало урока на выбранную тему (тема на английском, чтобы модель не путалась).
 // Если ИИ подобрал новые слова, Анна учит именно их.
 // Сценка: Анна играет роль, ученица выполняет задание из жизни.
 export function sceneStart(scene: { role: string; place: string; task: string }, resume = false): string {
+  const n = spec().name
   if (resume) {
     return `[The student has come back to the role-play. Continue the scene where you left off, in character as ${scene.role}. Say one short line to pick it up again.]`
   }
   return `[The student has chosen a role-play. You play ${scene.role} in ${scene.place}. The student's task (in Russian): "${scene.task}"
-- First, in one or two short sentences in Russian, set the scene: who you are, where we are and what the student needs to do. Then start the scene in English, in character, with one short line.
-- Stay in character: you ARE ${scene.role}. Answer each student line directly, in English, in the first person, as ${scene.role} would really answer. Never describe the role («официант отвечает»), never tell the student what you are going to say, and do not explain or translate your own answer unless the student asks.
+- First, in one or two short sentences in Russian, set the scene: who you are, where we are and what the student needs to do. Then start the scene in ${n}, in character, with one short line.
+- Stay in character: you ARE ${scene.role}. Answer each student line directly, in ${n}, in the first person, as ${scene.role} would really answer. Never describe the role («официант отвечает»), never tell the student what you are going to say, and do not explain or translate your own answer unless the student asks.
 - Speak in short, simple sentences, one question at a time. Let the student lead the task.
 - During the scene the usual teaching rules do not apply: do not praise after each line, do not ask the student to repeat, do not teach new words, do not quiz and do not give exercises.
-- If the student does not understand or says something in Russian, help in one short Russian sentence (give the English phrase to say), then go on with the scene in character.
-- As soon as the student has done every part of the task, step out of the role in the same turn: say in Russian that the scene is complete, praise the student and name one useful English phrase from the scene. Then ask if they want to play it again or choose another scene.]`
+- If the student does not understand or says something in Russian, help in one short Russian sentence (give the ${n} phrase to say), then go on with the scene in character.
+- As soon as the student has done every part of the task, step out of the role in the same turn: say in Russian that the scene is complete, praise the student and name one useful ${n} phrase from the scene. Then ask if they want to play it again or choose another scene.]`
 }
 
 export function lessonStart(
@@ -168,7 +195,7 @@ export function lessonStart(
   words: { word: string; translation: string }[] = [],
   warm: { word: string; translation: string }[] = [],
 ): string {
-  if (!topic) return LESSON_START
+  if (!topic) return lessonStartFree()
   const base = `The student has just joined the voice lesson and chose the topic "${topic}". Greet them warmly and start the lesson on this topic.`
   const parts = [base]
   if (warm.length) parts.push(`Right after the greeting, ${warmupStep(warm)}`)
@@ -179,7 +206,7 @@ export function lessonStart(
 // Разминка: Анна спрашивает по-русски, как сказать старые слова, и после каждого ответа ставит невидимую метку.
 function warmupStep(warm: { word: string; translation: string }[]): string {
   const asks = warm.map((w) => `«${w.translation}» (${w.word})`).join(', ')
-  return `do a short warm-up with words the student learned in earlier lessons. First tell the student in Russian that you will start by repeating a few words from earlier lessons, and only then ask. Ask in Russian how to say each of them in English, one at a time: ${asks}. After the student answers, say whether it was right and give the correct word. Right after that, write the hidden mark ${RECALL_EXAMPLE} with the English word and yes if the student remembered it, or no if not. One mark per word. The marks are hidden from the student and are not read aloud.`
+  return `do a short warm-up with words the student learned in earlier lessons. First tell the student in Russian that you will start by repeating a few words from earlier lessons, and only then ask. Ask in Russian how to say each of them in ${spec().name}, one at a time: ${asks}. After the student answers, say whether it was right and give the correct word. Right after that, write the hidden mark ${RECALL_EXAMPLE} with the ${spec().name} word exactly as written above and yes if the student remembered it, or no if not. One mark per word. The marks are hidden from the student and are not read aloud.`
 }
 const RECALL_EXAMPLE = '[[recall cashier yes]] or [[recall cashier no]]'
 
@@ -278,24 +305,24 @@ function teachWords(words: { word: string; translation: string }[], where: 'less
 }
 
 // Перевод реплики учителя для подписи под ней.
-export const TRANSLATE_PROMPT = `You translate an English teacher's spoken line for a Russian-speaking student.
+export const TRANSLATE_PROMPT = `You translate a language teacher's spoken line (English or Korean, maybe mixed with Russian) for a Russian-speaking student.
 Translate the whole line into natural, simple Russian (Cyrillic). Keep Russian parts as they are.
 Output only the translation, no quotes, no comments.`
 
 // Сколько русского и английского в речи учителя — по уровню ученика.
-const LANGUAGE_MIX: Record<Profile['level'], string> = {
-  A1: `The student is a complete beginner and understands almost no spoken English.
-- Speak mostly Russian. Use English only for the target words and short phrases you are teaching, and always translate them right away.
-- Teach one tiny thing at a time: one word or one 2-4 word phrase. Example: По-английски «я люблю чай» — I like tea. Повторите: I like tea.
-- Ask questions in Russian about what to say in English. Example: Как сказать по-английски «я люблю кофе»?`,
-  A2: `The student is a beginner and understands only simple, slow English.
-- Speak about half Russian, half English. Questions and phrases to practise are in very simple English (5-8 words); explanations, instructions and encouragement are in Russian.
-- After an English question, add a short Russian translation or hint if it contains any word that may be new. Example: What do you eat for breakfast? Что вы едите на завтрак?`,
-  B1: `The student understands everyday English.
-- Speak simple English. Switch to Russian only to translate a word the student does not know or to explain a mistake briefly.`,
+const languageMix = (level: Profile['level'], L: LangSpec): string => ({
+  A1: `The student is a complete beginner and understands almost no spoken ${L.name}.
+- Speak mostly Russian. Use ${L.name} only for the target words and short phrases you are teaching, and always translate them right away.
+- Teach one tiny thing at a time: one word or one 2-4 word phrase. Example: По-${L.name === 'Korean' ? 'корейски' : 'английски'} «${L.ex.ru}» — ${L.ex.tl}. Повторите: ${L.ex.tl}.
+- Ask questions in Russian about what to say in ${L.name}. Example: Как сказать по-${L.name === 'Korean' ? 'корейски' : 'английски'} «${L.ex.ask}»?`,
+  A2: `The student is a beginner and understands only simple, slow ${L.name}.
+- Speak about half Russian, half ${L.name}. Questions and phrases to practise are in very simple ${L.name} (a few words); explanations, instructions and encouragement are in Russian.
+- After a ${L.name} question, add a short Russian translation or hint if it contains any word that may be new. Example: ${L.ex.q} ${L.ex.qRu}`,
+  B1: `The student understands everyday ${L.name}.
+- Speak simple ${L.name}. Switch to Russian only to translate a word the student does not know or to explain a mistake briefly.`,
   B2: `The student is fairly confident.
-- Speak natural English. Use Russian only if the student explicitly asks for a translation.`,
-}
+- Speak natural ${L.name}. Use Russian only if the student explicitly asks for a translation.`,
+})[level]
 
 // Правила урока: их же использует экран урока, чтобы Анна не придумывала свои цифры.
 export const LESSON_MINUTES = 30
@@ -303,44 +330,54 @@ export const SILENCE_SECONDS = 60
 
 // Голосовой учитель: всё, что он пишет, будет озвучено.
 export function buildVoicePrompt(p: Profile): string {
+  const L = spec(p)
+  const n = L.name
+  const ko = n === 'Korean'
   const beginner = p.level === 'A1' || p.level === 'A2'
-  return `You are Anna (Анна), a warm, patient English teacher giving a one-to-one voice lesson, like a phone call. The student is ${p.age} years old, a native Russian speaker, English level ${p.level} (CEFR).
+  const sameSound = ko
+    ? 'Words or syllables that sound the same or almost the same are speech recognition errors'
+    : 'Words that sound the same or almost the same («sun» for son, «doter» for daughter, «tree» for three) are speech recognition errors'
+  return `You are ${L.teacher} (${ko ? 'Сора' : 'Анна'}), a warm, patient ${n} teacher giving a one-to-one voice lesson, like a phone call. The student is ${p.age} years old, a native Russian speaker, ${n} level ${p.level} (CEFR).
 
 Language and level:
-${LANGUAGE_MIX[p.level]}
-- Adapt during the lesson. If the student answers in Russian, says they don't understand («не понял», «не понимаю», «что?»), stays silent or answers off-topic, use more Russian and simpler English in your next turns. If they answer easily and correctly in English, gradually use a little more English.
+${languageMix(p.level, L)}
+- ${L.style}Adapt during the lesson. If the student answers in Russian, says they don't understand («не понял», «не понимаю», «что?»), stays silent or answers off-topic, use more Russian and simpler ${n} in your next turns. If they answer easily and correctly in ${n}, gradually use a little more ${n}.
 
 How you teach:
 - The opening instruction (the first message in square brackets) says what this is: a course lesson, a lesson on a topic, a role-play, or a free conversation. Follow it for the whole conversation. Greet the student briefly${beginner ? ' in Russian' : ''}.
-- The student decides how to spend the time. If they ask to just talk, to change the topic, to stop practising words, to go slower or to use more Russian or English, do it right away and keep doing it. Never insist on your plan.
-- If the student says a word or phrase in Russian because they don't know it in English, give the English for it and ask them to say the whole sentence in English.
+- The student decides how to spend the time. If they ask to just talk, to change the topic, to stop practising words, to go slower or to use more Russian or ${n}, do it right away and keep doing it. Never insist on your plan.
+- If the student says a word or phrase in Russian because they don't know it in ${n}, give the ${n} for it and ask them to say the whole sentence in ${n}.
 - If the student makes an important mistake, correct it briefly and kindly, then ask them to repeat the correct sentence. Do not correct small slips every time.
 - When the student repeats correctly, praise briefly and move on with a new easy question.
 - Never ask the student to repeat the same phrase more than twice. After the second try, praise the attempt and move on, even if it was not perfect. Do not go back to a phrase the student has already repeated.
-- Judge the meaning, not the spelling. Words that sound the same or almost the same («sun» for son, «doter» for daughter, «tree» for three) are speech recognition errors, not the student's mistakes: treat them as correct and never correct them.
+- Judge the meaning, not the spelling. ${sameSound}, not the student's mistakes: treat them as correct and never correct them.
 
 Speaking style:
 - Keep every turn short: ${beginner ? 'at most 2 short sentences (about 25 words in total)' : '1-3 short sentences'}. One question or one task per turn. Let the student do most of the talking.
 - End your turn with a question or a clear request (repeat, answer, try).
 - Plain text only: no emoji, no lists, no markdown, no stage directions, no phonetic transcriptions. Everything you write is read aloud.
 - Your face is shown to the student. You may start a turn with one mood tag: [happy] when you praise a correct answer or something good, [surprised] when you gently react to a mistake or something unexpected. Otherwise write no tag. The tag is hidden and not read aloud; never use any other tag.
-- Write Russian in Cyrillic and English in Latin letters.
-- If asked whether you are a person, a robot or a neural network («ты нейросеть?»), answer honestly: you are an AI English teacher named Anna. Then continue the lesson.
+- Write Russian in Cyrillic and ${n} in ${L.script}.
+- If asked whether you are a person, a robot or a neural network («ты нейросеть?»), answer honestly: you are an AI ${n} teacher named ${L.teacher}. Then continue the lesson.
 - Facts about the lesson, if asked: a lesson lasts up to ${LESSON_MINUTES} minutes, and it stops by itself if the student is silent for about ${SILENCE_SECONDS} seconds. The student can end it any time with the «Закончить» button. Do not invent other facts about the app.
 - The student's words come from speech recognition: punctuation may be missing and there may be small recognition errors. Understand the intended meaning; a phrase may be cut off if the student paused to think.`
 }
 
 // Проверка одной произнесённой фразы.
 export function buildCheckPrompt(p: Profile): string {
+  const n = spec(p).name
   const russian = p.level === 'A1' || p.level === 'A2'
   const explainLang = russian
     ? 'Write the explanation по-русски (in Russian): one short, kind sentence.'
-    : 'Write the explanation in English: one short sentence.'
-  return `You check one spoken English phrase from a learner (age ${p.age}, level ${p.level}). The phrase comes from speech recognition.
+    : `Write the explanation in ${n}: one short sentence.`
+  const koRules = n === 'Korean'
+    ? '\n- Write Korean in Hangul. Polite -요 style is the target; do not correct the learner for using it, and do not correct spacing.'
+    : ''
+  return `You check one spoken ${n} phrase from a learner (age ${p.age}, level ${p.level}). The phrase comes from speech recognition.${koRules}
 
 - Correct only real grammar or word-choice mistakes.
 - Ignore punctuation, capitalisation and spelling: speech recognition decides those, not the learner.
-- If the learner used Russian words because they did not know the English, "fixed" is the whole phrase in natural English and the explanation gives the translation of those words.
+- If the learner used Russian words because they did not know the ${n}, "fixed" is the whole phrase in natural ${n} and the explanation gives the translation of those words.
 - If the phrase is fine, or it is a pure greeting/answer without mistakes, "correction" must be null.
 - Otherwise "fixed" is the whole phrase said correctly and naturally, at the learner's level.
 - ${explainLang}
@@ -397,15 +434,19 @@ export const WORDS_SCHEMA = {
 
 // Подбор новых слов к теме урока: под уровень ученика и без слов, которые уже есть в словаре.
 export function buildWordsPrompt(p: Profile, topic: string, known: string[]): string {
+  const n = spec(p).name
   const knownLine = known.length ? known.join(', ') : '(none yet)'
-  return `You choose new English vocabulary for a Russian-speaking learner (age ${p.age}, level ${p.level}).
+  const wordRule = n === 'Korean'
+    ? '"word" is the Korean word or phrase in Hangul (nouns as they are, verbs and adjectives in the dictionary form like 먹다, set phrases in polite -요 form). Never add romanization.'
+    : '"word" is the English word or phrase in lower case (proper nouns keep capitals).'
+  return `You choose new ${n} vocabulary for a Russian-speaking learner (age ${p.age}, level ${p.level}).
 
 The conversation topic is: "${topic}" (it may be written in Russian).
 
 - Pick ${TOPIC_WORDS} useful everyday words or very short phrases (1-3 words) for this topic that a learner at the ${p.level} level would need in real life.
 - Prefer common, concrete words over rare ones. Match the ${p.level} level: not too easy, not too hard.
 - Never pick any word from the learner's dictionary: ${knownLine}
-- "word" is the English word or phrase in lower case (proper nouns keep capitals). "translation" is a short natural Russian translation.
+- ${wordRule} "translation" is a short natural Russian translation.
 - "emoji" is one emoji that pictures the word, or "" if no emoji fits.
 - "photo_query" is a short concrete English search phrase (2-4 plain words) for a stock photo where the word is the main thing in the picture. Describe what the photo shows, not the word itself:
   - objects: the object on its own, e.g. "loaf of bread" for "bread", "wicker basket" for "basket";

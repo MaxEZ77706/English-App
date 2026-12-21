@@ -69,7 +69,7 @@ export type VoiceDeps = {
   openScribe(token: string, h: ScribeHandlers): Scribe
   createPlayer(
     ctx: AudioContext,
-    fetchAudio: (t: string, s: AbortSignal, lang: 'ru' | 'en', slow?: boolean) => Promise<ArrayBuffer>,
+    fetchAudio: (t: string, s: AbortSignal, lang: 'ru' | 'en' | 'ko', slow?: boolean) => Promise<ArrayBuffer>,
     onError: (e: unknown) => void,
   ): Player
   getSttToken(): Promise<string>

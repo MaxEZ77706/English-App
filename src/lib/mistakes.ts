@@ -1,3 +1,4 @@
+import { keyFor } from './target'
 // «Мои ошибки»: фразы, которые Анна исправила. Повторяются как слова, чтобы ошибка не закреплялась.
 import { INTERVALS } from './srs'
 
@@ -11,7 +12,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replac
 
 export function loadMistakes(): Mistake[] {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]') as unknown
+    const v = JSON.parse(localStorage.getItem(keyFor(KEY)) ?? '[]') as unknown
     if (!Array.isArray(v)) return []
     return v.filter(
       (m): m is Mistake =>
@@ -24,7 +25,7 @@ export function loadMistakes(): Mistake[] {
 
 function save(ms: Mistake[]): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(ms))
+    localStorage.setItem(keyFor(KEY), JSON.stringify(ms))
     return true
   } catch {
     return false

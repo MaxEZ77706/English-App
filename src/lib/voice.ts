@@ -102,7 +102,7 @@ export async function getSttToken(): Promise<string> {
 export async function fetchTts(
   text: string,
   signal?: AbortSignal,
-  lang?: 'ru' | 'en',
+  lang?: 'ru' | 'en' | 'ko',
   timeoutMs = 15_000,
   slow = false,
 ): Promise<ArrayBuffer> {

@@ -1,4 +1,5 @@
-// Распознавание речи ElevenLabs Scribe v3 Live: английский — основной язык, русский — запасной.
+import { currentTarget } from '../target'
+// Распознавание речи ElevenLabs Scribe v3 Live: изучаемый язык (английский или корейский) — основной, русский — запасной.
 // Режим автоопределения (multilang_mode) записывал короткие английские слова с акцентом кириллицей («Шап» вместо shop).
 
 export type ScribeHandlers = {
@@ -20,8 +21,11 @@ export function unsureWords(words: unknown): string[] {
   const out: string[] = []
   for (const w of words as Word[]) {
     if (w?.type !== 'word' || typeof w.text !== 'string' || typeof w.logprob !== 'number') continue
-    const clean = w.text.replace(/[^a-z']/gi, '')
-    if (clean.length < 2 || !/^[a-z']+$/i.test(w.text.replace(/[.,!?;:"]/g, ''))) continue
+    const bare = w.text.replace(/[.,!?;:"]/g, '')
+    // Английское слово (буквы латиницы) или корейское (слоги хангыля); русские слова не подсвечиваем.
+    const ko = /^[\uAC00-\uD7A3]+$/.test(bare)
+    const clean = ko ? bare : w.text.replace(/[^a-z']/gi, '')
+    if (ko ? clean.length < 1 : clean.length < 2 || !/^[a-z']+$/i.test(bare)) continue
     if (w.logprob < UNSURE_LOGPROB && !out.includes(clean)) out.push(clean)
   }
   return out.slice(0, MAX_UNSURE)
@@ -29,14 +33,14 @@ export function unsureWords(words: unknown): string[] {
 
 export type Scribe = { send(pcm: Int16Array): void; close(): void }
 
-export function scribeUrl(token: string): string {
+export function scribeUrl(token: string, lang: 'en' | 'ko' = 'en'): string {
   const q = new URLSearchParams({
     model_id: 'scribe_v3_live',
     token,
     audio_format: 'pcm_16000',
     commit_strategy: 'vad',
     vad_silence_threshold_secs: '1.5',
-    language_code: 'en',
+    language_code: lang,
     include_timestamps: 'true',
   })
   q.append('secondary_languages', 'ru')
@@ -60,7 +64,7 @@ export function openScribe(
   h: ScribeHandlers,
   WS: typeof WebSocket = WebSocket,
 ): Scribe {
-  const ws = new WS(scribeUrl(token))
+  const ws = new WS(scribeUrl(token, currentTarget()))
   let closedByUs = false
   let failed = false
   let last: { text: string; type: string } | null = null

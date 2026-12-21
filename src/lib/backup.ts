@@ -1,3 +1,5 @@
+import { keyFor } from './target'
+
 // Копия прогресса в файле: всё хранится только на телефоне, а с копией можно перейти на новый телефон.
 
 const APP = 'english-mom'
@@ -5,12 +7,14 @@ const VERSION = 1
 // Всё, что приложение хранит в памяти телефона.
 export const BACKUP_KEYS = ['profile', 'words', 'chat', 'topics', 'lessons', 'activity', 'seeded', 'mistakes', 'textSize', 'history'] as const
 const LEVELS = ['A1', 'A2', 'B1', 'B2']
+// Корейский хранится под теми же ключами с «:ko»; в копию попадают оба языка и выбранный язык.
+const ALL_KEYS: string[] = [...BACKUP_KEYS, ...BACKUP_KEYS.map((k) => keyFor(k, 'ko')).filter((k) => k.endsWith(':ko')), 'target']
 
 export type RestoreResult = { ok: true } | { ok: false; error: string }
 
 export function makeBackup(now: Date = new Date()): string {
   const data: Record<string, unknown> = {}
-  for (const k of BACKUP_KEYS) {
+  for (const k of ALL_KEYS) {
     const raw = localStorage.getItem(k)
     if (raw === null) continue
     try {
@@ -27,9 +31,16 @@ export const backupFileName = (now: Date = new Date()) => `english-progress-${no
 const NOT_A_COPY = 'Это не файл с копией прогресса из этого приложения'
 const BROKEN = 'Файл с копией повреждён, восстановить из него не получится'
 
+const okProfile = (v: unknown) => {
+  const p = v as { age?: unknown; level?: unknown } | undefined
+  return !!p && typeof p === 'object' && typeof p.age === 'number' && LEVELS.includes(p.level as string)
+}
+
 function valid(data: Record<string, unknown>): boolean {
-  const p = data.profile as { age?: unknown; level?: unknown } | undefined
-  if (!p || typeof p !== 'object' || typeof p.age !== 'number' || !LEVELS.includes(p.level as string)) return false
+  // Нужен профиль хотя бы одного языка; если профиль есть, он должен быть целым.
+  if (!('profile' in data) && !('profile:ko' in data)) return false
+  for (const k of ['profile', 'profile:ko']) if (k in data && !okProfile(data[k])) return false
+  if ('words:ko' in data && !Array.isArray(data['words:ko'])) return false
   if ('words' in data) {
     const ws = data.words
     if (!Array.isArray(ws)) return false
@@ -60,9 +71,9 @@ export function restoreBackup(text: string): RestoreResult {
   const data = b.data as Record<string, unknown>
   if (!valid(data)) return { ok: false, error: BROKEN }
 
-  const old = new Map(BACKUP_KEYS.map((k) => [k, localStorage.getItem(k)]))
+  const old = new Map(ALL_KEYS.map((k) => [k, localStorage.getItem(k)]))
   try {
-    for (const k of BACKUP_KEYS) {
+    for (const k of ALL_KEYS) {
       if (k in data) localStorage.setItem(k, JSON.stringify(data[k]))
       else localStorage.removeItem(k)
     }

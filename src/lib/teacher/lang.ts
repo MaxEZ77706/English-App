@@ -1,12 +1,14 @@
-// Делит фразу учителя на русские и английские куски, чтобы каждый озвучивался без акцента.
-export type Lang = 'ru' | 'en'
+// Делит фразу учителя на русские и иностранные (английские или корейские) куски, чтобы каждый озвучивался без акцента.
+export type Lang = 'ru' | 'en' | 'ko'
 export type Segment = { text: string; lang: Lang }
 
 const langOf = (word: string): Lang | null => {
   const ru = (word.match(/\p{Script=Cyrillic}/gu) ?? []).length
   const en = (word.match(/[A-Za-z]/g) ?? []).length
-  if (!ru && !en) return null
-  return ru >= en ? 'ru' : 'en'
+  const ko = (word.match(/[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/g) ?? []).length
+  if (!ru && !en && !ko) return null
+  if (ru >= en && ru >= ko) return 'ru'
+  return ko > en ? 'ko' : 'en'
 }
 
 export function splitByLanguage(text: string): Segment[] {
@@ -28,10 +30,10 @@ export function splitByLanguage(text: string): Segment[] {
     .filter((s) => /\p{L}/u.test(s.text))
 }
 
-// Для экрана: та же фраза целиком (ни один символ не теряется), английские куски помечены en.
+// Для экрана: та же фраза целиком (ни один символ не теряется), иностранные куски (английский или корейский) помечены en.
 export function markEnglish(text: string): { text: string; en: boolean }[] {
   const toks = text.split(/(\s+)/).filter(Boolean)
-  const kind = toks.map((t) => (/[А-Яа-яЁё]/.test(t) ? 'ru' : /[A-Za-z]/.test(t) ? 'en' : 'n'))
+  const kind = toks.map((t) => (/[А-Яа-яЁё]/.test(t) ? 'ru' : /[A-Za-z\uAC00-\uD7A3]/.test(t) ? 'en' : 'n'))
   const out: { text: string; en: boolean }[] = []
   const push = (s: string, en: boolean) => {
     const last = out[out.length - 1]

@@ -1,6 +1,6 @@
 import Icon from '../components/Icon'
 import { useEffect, useState } from 'react'
-import { LEVEL_WORDS } from '../data/words'
+import { starterWords } from '../data/content'
 import { readAloud } from '../lib/readAloud'
 import { canListen, listen } from '../lib/speech'
 import { addWordChecked, GENERAL_TOPIC, isSeeded, loadWords, markSeeded, saveWords, STORAGE_FULL, topicOf } from '../lib/storage'
@@ -18,7 +18,7 @@ function addLevelWords(level: Profile['level']): { added: number; ok: boolean } 
   const stored = loadWords()
   const have = new Set(stored.map((w) => w.word.toLowerCase()))
   const fresh: Word[] = []
-  for (const w of LEVEL_WORDS[level]) {
+  for (const w of starterWords(level)) {
     const key = w.word.trim().toLowerCase()
     if (have.has(key)) continue
     have.add(key)

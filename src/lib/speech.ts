@@ -1,3 +1,4 @@
+import { target } from './target'
 /* Браузерные API речи; везде защита от окружений, где их нет. */
 
 type RecResult = ArrayLike<{ transcript: string }> & { isFinal?: boolean }
@@ -21,7 +22,7 @@ function recCtor(): RecCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null
 }
 
-export function speak(text: string, lang = 'en-US'): void {
+export function speak(text: string, lang = target().speech): void {
   try {
     if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return
     window.speechSynthesis.cancel()
@@ -47,7 +48,7 @@ export function canListen(): boolean {
   return recCtor() !== null
 }
 
-export function listen(lang = 'en-US'): Promise<string> {
+export function listen(lang = target().speech): Promise<string> {
   return new Promise((resolve, reject) => {
     const Ctor = recCtor()
     if (!Ctor) return reject(new Error('unsupported'))

@@ -3,6 +3,7 @@ export type Level = 'A1' | 'A2' | 'B1' | 'B2'
 export interface Profile {
   age: number
   level: Level
+  lang?: 'ko' // какой язык учим; без поля — английский
 }
 
 export interface Word {

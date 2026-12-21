@@ -133,7 +133,7 @@ export default function Chat({
     setListening(true)
     setMicError(false)
     try {
-      const t = await listen('en-US')
+      const t = await listen()
       if (t) setInput((v) => (v ? v + ' ' : '') + t)
     } catch {
       setMicError(true)

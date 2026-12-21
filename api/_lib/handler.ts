@@ -28,10 +28,10 @@ const bad: Result = { status: 400, json: { error: 'bad_request' } }
 
 function parseProfile(profile: unknown): Profile | null {
   if (typeof profile !== 'object' || profile === null) return null
-  const { age, level } = profile as Record<string, unknown>
+  const { age, level, lang } = profile as Record<string, unknown>
   if (typeof age !== 'number' || !Number.isFinite(age)) return null
   if (typeof level !== 'string' || !LEVELS.includes(level as Level)) return null
-  return { age, level: level as Level }
+  return lang === 'ko' ? { age, level: level as Level, lang: 'ko' } : { age, level: level as Level }
 }
 
 function parseBody(body: unknown): { profile: Profile; messages: ChatMsg[] } | null {
@@ -223,7 +223,7 @@ export async function handleSttToken(deps: SttDeps): Promise<Result> {
 
 export type TtsDeps = BaseDeps & {
   configured: boolean
-  synth: (text: string, signal?: AbortSignal, lang?: 'ru' | 'en', slow?: boolean) => Promise<ArrayBuffer>
+  synth: (text: string, signal?: AbortSignal, lang?: 'ru' | 'en' | 'ko', slow?: boolean) => Promise<ArrayBuffer>
 }
 export type TtsResult = Result & { audio?: ArrayBuffer }
 
@@ -234,7 +234,7 @@ export async function handleTts(
   if (!deps.configured) return voiceOff
   const b = typeof req.body === 'object' && req.body !== null ? (req.body as Record<string, unknown>) : {}
   const text = b.text
-  const lang = b.lang === 'ru' || b.lang === 'en' ? b.lang : undefined
+  const lang = b.lang === 'ru' || b.lang === 'en' || b.lang === 'ko' ? b.lang : undefined
   const slow = b.slow === true
   if (typeof text !== 'string' || !text.trim() || text.length > MAX_TTS_CHARS) return bad
   const over = takeQuota('tts', deps)
