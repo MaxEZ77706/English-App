@@ -22,7 +22,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       limit: (Number(process.env.DAILY_LIMIT) || 100) * 12,
       counter,
       configured: !!key,
-      synth: (text, signal, lang, slow) => synthesize(key, pickVoice(process.env, lang), text, signal, lang, slow),
+      // Если отдельный голос языка не работает (например, ошибка в его ID), читаем основным голосом, а не молчим.
+      synth: async (text, signal, lang, slow) => {
+        const voice = pickVoice(process.env, lang)
+        try {
+          return await synthesize(key, voice, text, signal, lang, slow)
+        } catch (e) {
+          const main = pickVoice(process.env)
+          if (voice === main || signal?.aborted) throw e
+          console.warn(`tts: voice for ${lang} failed, using the main voice`, e instanceof Error ? e.message : e)
+          return synthesize(key, main, text, signal, lang, slow)
+        }
+      },
     },
   )
   res.setHeader('Cache-Control', 'no-store')
