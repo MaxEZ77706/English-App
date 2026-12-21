@@ -1,4 +1,5 @@
 import type { TopicWord } from '../lib/prompt'
+import Reading from './Reading'
 
 // Полоска новых слов урока: английское слово и перевод. Слова уже сохранены в словарь.
 export default function TopicWords({ words }: { words: TopicWord[] }) {
@@ -9,7 +10,7 @@ export default function TopicWords({ words }: { words: TopicWord[] }) {
       <ul>
         {words.map((w) => (
           <li key={w.word}>
-            <span lang="en">{w.word}</span> <span className="tw-ru">{w.translation}</span>
+            <span lang="en">{w.word}</span> <Reading text={w.word} /> <span className="tw-ru">{w.translation}</span>
           </li>
         ))}
       </ul>

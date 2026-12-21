@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { target } from '../lib/target'
+import Reading from '../components/Reading'
 import { Picture } from '../components/Board'
 import Face from '../components/Face'
 import Icon from '../components/Icon'
@@ -155,6 +157,7 @@ export default function Home({
               <span className="word-day-word" lang="en">
                 {wd.word}
               </span>
+              <Reading text={wd.word} />
               <span className="word-day-tr">{wd.translation}</span>
             </div>
           </div>
@@ -242,7 +245,7 @@ export default function Home({
         <span className="talk-face" aria-hidden="true">
           <Face />
         </span>
-        Поговорить с Анной
+        Поговорить с {target().teacherRu.ins}
       </button>
 
       <h3 className="home-h3">Темы для разговора</h3>
@@ -310,7 +313,7 @@ export default function Home({
       )}
 
       <h2 className="home-h2">Сценки</h2>
-      <p className="hint">Анна играет роль: официанта, врача, продавца. Ваша задача — договориться по-английски.</p>
+      <p className="hint">{target().teacherRu.nom} играет роль: официанта, врача, продавца. Ваша задача — договориться {target().ruIn}.</p>
       <ul className="topics">
         {courseScenes().map((s) => (
           <li key={s.id}>

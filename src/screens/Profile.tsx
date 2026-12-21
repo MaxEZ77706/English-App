@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { currentTarget, setTarget, TARGETS, type Target } from '../lib/target'
 import { backupFileName, makeBackup, restoreBackup } from '../lib/backup'
 import { loadActivity } from '../lib/activity'
 import { loadProgress } from '../lib/lessons'
@@ -62,6 +63,12 @@ async function sendReport(): Promise<'shared' | 'copied' | 'failed'> {
   }
 }
 
+// Сменить язык: у каждого свой прогресс, поэтому приложение просто перезапускается с другим языком.
+function switchTo(t: Target) {
+  setTarget(t)
+  window.location.reload()
+}
+
 export default function Profile({ profile, onSave, onRestored }: Props) {
   const [saved, setSaved] = useState(false)
   const [restoreError, setRestoreError] = useState<string | null>(null)
@@ -107,6 +114,23 @@ export default function Profile({ profile, onSave, onRestored }: Props) {
           <p role="status">Сохранено.</p>
         </div>
       )}
+
+      <section className="screen stack profile-section">
+        <h2>Какой язык учим</h2>
+        <fieldset>
+          <legend className="sr-only">Какой язык учим</legend>
+          {(['en', 'ko'] as const).map((t) => (
+            <label className="radio" key={t}>
+              <input type="radio" name="study-lang" value={t} checked={currentTarget() === t} onChange={() => switchTo(t)} />
+              <span>
+                {TARGETS[t].ru[0].toUpperCase() + TARGETS[t].ru.slice(1)} с {TARGETS[t].teacherRu.ins}
+              </span>
+              <small lang={t}>{TARGETS[t].hello}</small>
+            </label>
+          ))}
+        </fieldset>
+        <p className="hint">У каждого языка свои слова, уроки и история. Переключаться можно в любой момент, ничего не потеряется.</p>
+      </section>
 
       <section className="screen stack profile-section">
         <h2>Размер текста</h2>

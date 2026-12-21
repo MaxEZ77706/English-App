@@ -6,6 +6,12 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export function saysWord(text: string, word: string): boolean {
   const w = word.trim()
   if (!w) return false
+  // Корейское слово: к нему прирастают частицы и окончания (커피를, 먹어요), поэтому ищем основу без конца слова.
+  if (/^[\uAC00-\uD7A3\s]+$/.test(w)) {
+    const stem = w.length > 1 && w.endsWith('다') ? w.slice(0, -1) : w
+    const parts = stem.split(/\s+/).map(escape).join('\\s*')
+    return new RegExp(`(^|[^\\p{L}])${parts}`, 'u').test(text)
+  }
   const parts = w.split(/\s+/).map(escape).join('\\s+')
   return new RegExp(`(^|[^\\p{L}'])${parts}(?:e?s)?(?=$|[^\\p{L}'])`, 'iu').test(text)
 }

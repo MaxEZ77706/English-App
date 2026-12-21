@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Reading from '../components/Reading'
 import Icon from '../components/Icon'
 import type { Dialogue } from '../data/dialogues'
 import { readAloud } from '../lib/readAloud'
@@ -94,6 +95,7 @@ export default function Listening({ dialogue, onClose, say = readAloud }: { dial
             <div className="flash-word listen-en" lang="en">
               {line.en}
             </div>
+            <Reading text={line.en} />
             <div className="flash-tr">{line.ru}</div>
           </>
         ) : (

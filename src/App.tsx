@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { loadProfile, saveProfile } from './lib/storage'
+import { loadProfile, loadProfileOf, saveProfile } from './lib/storage'
+import { currentTarget, setTarget, target } from './lib/target'
 import type { Profile as ProfileData } from './lib/types'
 import Icon, { type IconName } from './components/Icon'
 import Chat from './screens/Chat'
@@ -27,13 +28,18 @@ export default function App() {
   const [lesson, setLesson] = useState<Lesson | null>(null)
 
   if (!profile) {
+    // Второй язык: возраст уже известен из профиля первого.
+    const other = loadProfileOf(currentTarget() === 'ko' ? 'en' : 'ko')
     return (
       <Onboarding
-        title="Давайте познакомимся"
+        key={target().id}
+        initial={other ? { age: other.age, level: undefined as never } : null}
+        title={other ? `Начинаем ${target().ru}` : 'Давайте познакомимся'}
         submitLabel="Начать"
+        onLang={(t) => setTarget(t)}
         onSave={(p) => {
           saveProfile(p)
-          setProfile(p)
+          setProfile(loadProfile() ?? p)
         }}
       />
     )
@@ -79,7 +85,7 @@ export default function App() {
           profile={profile}
           onSave={(p) => {
             saveProfile(p)
-            setProfile(p)
+            setProfile(loadProfile() ?? p)
           }}
           onRestored={() => window.location.reload()}
         />

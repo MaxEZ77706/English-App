@@ -1,6 +1,6 @@
 import { MAX_CUSTOM_TOPICS, makeTopic, TOPICS, type Topic } from '../data/topics'
 import { isStockPhoto } from './prompt'
-import { currentTarget, keyFor } from './target'
+import { currentTarget, keyFor, type Target } from './target'
 import type { ChatMsg, Profile, Word } from './types'
 
 const K = { profile: 'profile', words: 'words', chat: 'chat', seeded: 'seeded', topics: 'topics' }
@@ -37,6 +37,16 @@ export function loadProfile(): Profile | null {
   return t === 'ko' ? { ...p, lang: 'ko' } : (({ lang: _l, ...rest }) => rest)(p)
 }
 export const saveProfile = (p: Profile): boolean => write(K.profile, p)
+
+// Профиль другого языка (например, чтобы не спрашивать возраст второй раз).
+export function loadProfileOf(t: Target): Profile | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(keyFor(K.profile, t)) ?? 'null') as Profile | null
+    return p && typeof p === 'object' && typeof p.age === 'number' ? p : null
+  } catch {
+    return null
+  }
+}
 
 export function loadWords(): Word[] {
   const w = read<Word[]>(K.words, [])

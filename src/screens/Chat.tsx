@@ -1,4 +1,6 @@
 import Face from '../components/Face'
+import { target } from '../lib/target'
+import Reading from '../components/Reading'
 import Icon from '../components/Icon'
 import Said from '../components/Said'
 import TopicWords from '../components/TopicWords'
@@ -24,6 +26,14 @@ const STARTERS: Record<Profile['level'], string[]> = {
   A2: ['Hello! How are you?', 'What is your name?', 'I like to cook.'],
   B1: ['What did you do last weekend?', 'Tell me about your family.', 'What is your favourite food?'],
   B2: ['What did you do last weekend?', 'What are you reading these days?', 'Tell me about your best trip.'],
+}
+
+// Те же стартовые фразы по-корейски (вежливая речь на -요).
+const STARTERS_KO: Record<Profile['level'], string[]> = {
+  A1: ['안녕하세요! 잘 지내요?', '제 이름은 올가예요.', '차를 좋아해요.'],
+  A2: ['안녕하세요! 이름이 뭐예요?', '저는 요리하는 것을 좋아해요.', '오늘 날씨가 좋아요.'],
+  B1: ['주말에 뭐 했어요?', '가족에 대해 이야기해 주세요.', '제일 좋아하는 음식이 뭐예요?'],
+  B2: ['주말에 뭐 했어요?', '요즘 무슨 책을 읽어요?', '가장 기억에 남는 여행에 대해 이야기해 주세요.'],
 }
 
 const keyOf = (w: string) => w.trim().toLowerCase()
@@ -151,8 +161,8 @@ export default function Chat({
           <Face />
         </span>
         <div className="chat-who">
-          <h1>Анна</h1>
-          <span>Переписка по-английски</span>
+          <h1>{target().teacherRu.nom}</h1>
+          <span>Переписка {target().ruIn}</span>
         </div>
         {msgs.length > 0 && (
           <button type="button" className="chat-new" onClick={newChat}>
@@ -170,7 +180,7 @@ export default function Chat({
         )}
         {msgs.length === 0 && !busy && (
           <div className="chat-topics">
-            <p>Выберите тему, и Анна подберёт к ней новые слова:</p>
+            <p>Выберите тему, и {target().teacherRu.nom} подберёт к ней новые слова:</p>
             <div className="chat-topic-list">
               {[...TOPICS, ...loadTopics()].map((t) => (
                 <button key={t.id} type="button" className="starter" onClick={() => void pickTopic(t)}>
@@ -182,8 +192,8 @@ export default function Chat({
         )}
         {msgs.length === 0 && !busy && (
           <div className="chat-empty">
-            <p>Здравствуйте! Напишите что-нибудь по-английски — я отвечу и мягко подскажу, если где-то можно сказать лучше. Или выберите фразу:</p>
-            {STARTERS[profile.level].map((s) => (
+            <p>Здравствуйте! Напишите что-нибудь {target().ruIn} — я отвечу и мягко подскажу, если где-то можно сказать лучше. Или выберите фразу:</p>
+            {(profile.lang === 'ko' ? STARTERS_KO : STARTERS)[profile.level].map((s) => (
               <button key={s} type="button" className="starter" onClick={() => send(s)} disabled={busy}>
                 {s}
               </button>
@@ -200,6 +210,7 @@ export default function Chat({
             <div key={i} className="msg bot">
               <div className="bubble">
                 <Said text={m.text} />
+                <Reading text={m.text} className="line-reading" />
                 <button type="button" className="listen" onClick={() => readAloud(m.text)}>
                   <Icon name="speaker" size={20} />
                   Прослушать
@@ -211,6 +222,7 @@ export default function Chat({
                   <div className="fix-text" lang="en">
                     {m.correction.fixed}
                   </div>
+                  <Reading text={m.correction.fixed} />
                   <div className="fix-why">{m.correction.explanation}</div>
                 </div>
               )}
@@ -268,7 +280,7 @@ export default function Chat({
           aria-label="Ваше сообщение"
           rows={2}
           maxLength={2000}
-          placeholder="Напишите по-английски…"
+          placeholder={`Напишите ${target().ruIn}…`}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {

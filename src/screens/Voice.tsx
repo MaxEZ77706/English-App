@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { target } from '../lib/target'
+import Reading from '../components/Reading'
 import Icon from '../components/Icon'
 import type { Topic } from '../data/topics'
 import { addPractice } from '../lib/activity'
@@ -50,8 +52,8 @@ const STATUS: Record<Phase, string> = {
   idle: 'Готова начать урок',
   connecting: 'Подключаюсь…',
   listening: 'Слушаю вас',
-  thinking: 'Анна думает…',
-  speaking: 'Анна говорит…',
+  thinking: 'думает…', // перед словом — имя учительницы
+  speaking: 'говорит…',
 }
 
 
@@ -100,7 +102,7 @@ const hasEnglish = (text: string) => markEnglish(text).some((p) => p.en)
 
 // Фраза ученика: если есть исправление — лишнее зачёркнуто красным, нужное подсвечено зелёным.
 // Фраза целиком по-русски — это просьба перевести, а не ошибка: её не зачёркиваем.
-const allRussian = (text: string) => !/[a-z]/i.test(text)
+const allRussian = (text: string) => !/[a-z\uAC00-\uD7A3]/i.test(text)
 
 function Mine({ text, correction }: { text: string; correction?: Correction | null }) {
   if (!correction || allRussian(text)) return <>{text}</>
@@ -755,10 +757,10 @@ export default function Voice({
             <Face ref={faceRef} />
           </span>
         </div>
-        <div className="sr-only">Анна</div>
+        <div className="sr-only">{target().teacherRu.nom}</div>
         <div className="call-status" data-phase={phase} role="status">
           <span className="call-dot" aria-hidden="true" />
-          {STATUS[phase]}
+          {phase === 'thinking' || phase === 'speaking' ? `${target().teacherRu.nom} ${STATUS[phase]}` : STATUS[phase]}
         </div>
       </div>
 
@@ -781,12 +783,12 @@ export default function Voice({
                 : topic?.scene
                   ? `Задание: ${topic.scene.task}`
                   : topic
-                  ? `Анна начнёт урок на тему «${topic.ru}».`
-                  : 'Анна поздоровается и предложит тему.'}{' '}
+                  ? `${target().teacherRu.nom} начнёт урок на тему «${topic.ru}».`
+                  : `${target().teacherRu.nom} поздоровается и предложит тему.`}{' '}
               Отвечайте
-              голосом по-английски.
+              голосом {target().ruIn}.
             </p>
-            <p>Не знаете слово — скажите его по-русски, Анна подскажет. Закончили фразу — просто помолчите секунду.</p>
+            <p>Не знаете слово — скажите его по-русски, {target().teacherRu.nom} подскажет. Закончили фразу — просто помолчите секунду.</p>
             {loadHistory().length > 0 && (
               <button type="button" className="call-new" onClick={() => setShowHistory(true)}>
                 Прошлые уроки
@@ -802,10 +804,11 @@ export default function Voice({
               </div>
               {it.correction && (
                 <div className="fix">
-                  <div className="fix-label">{allRussian(it.text) ? 'По-английски' : 'Лучше сказать'}</div>
+                  <div className="fix-label">{allRussian(it.text) ? `${target().ruIn[0].toUpperCase()}${target().ruIn.slice(1)}` : 'Лучше сказать'}</div>
                   <div className="fix-text" lang="en">
                     {it.correction.fixed}
                   </div>
+                  <Reading text={it.correction.fixed} />
                   <div className="fix-why">{it.correction.explanation}</div>
                 </div>
               )}
@@ -828,9 +831,12 @@ export default function Voice({
           ) : (
             <div key={it.id} className={`line teacher${it.id === lastBot ? ' last' : ''}`}>
               {it.text ? (
-                <Said text={it.text} upTo={phase === 'speaking' && karaoke?.id === it.id ? karaoke.pos : undefined} />
+                <>
+                  <Said text={it.text} upTo={phase === 'speaking' && karaoke?.id === it.id ? karaoke.pos : undefined} />
+                  <Reading text={it.text} className="line-reading" />
+                </>
               ) : (
-                <span className="typing" aria-label="Анна думает">
+                <span className="typing" aria-label={`${target().teacherRu.nom} думает`}>
                   <span />
                   <span />
                   <span />
@@ -850,7 +856,7 @@ export default function Voice({
           <section className="lesson-summary" aria-label="Итог урока">
             <h2>Итог урока</h2>
             <p>
-              Фраз по-английски: {summary.phrases}, без ошибок: {summary.clean}.
+              Фраз {target().ruIn}: {summary.phrases}, без ошибок: {summary.clean}.
             </p>
             {summary.words > 0 && <p>Новых слов прозвучало: {summary.words}.</p>}
             {summary.main ? (
@@ -863,6 +869,7 @@ export default function Voice({
                   <div className="fix-text" lang="en">
                     {summary.main.fixed}
                   </div>
+                  <Reading text={summary.main.fixed} />
                   <div className="fix-why">{summary.main.explanation}</div>
                 </div>
                 <p className="hint">Исправленные фразы сохранены в словаре, в разделе «Мои ошибки».</p>

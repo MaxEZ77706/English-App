@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import Reading from '../components/Reading'
 import Icon from '../components/Icon'
 import { loadHistory, type PastLesson } from '../lib/history'
 import { readAloud } from '../lib/readAloud'
@@ -27,6 +28,7 @@ export default function History({ onClose, say = readAloud }: { onClose: () => v
             l.role === 'assistant' ? (
               <div key={i} className="line teacher">
                 <span lang="en">{l.text}</span>
+                <Reading text={l.text} />
                 <button type="button" className="slow-btn" onClick={() => say(l.text)}>
                   <Icon name="speaker" size={20} />
                   Прослушать
@@ -41,6 +43,7 @@ export default function History({ onClose, say = readAloud }: { onClose: () => v
                     <div className="fix-text" lang="en">
                       {l.fixed}
                     </div>
+                    <Reading text={l.fixed} />
                   </div>
                 )}
               </div>

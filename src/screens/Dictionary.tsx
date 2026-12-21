@@ -1,4 +1,6 @@
 import Icon from '../components/Icon'
+import { target } from '../lib/target'
+import Reading from '../components/Reading'
 import { useEffect, useState } from 'react'
 import { starterWords } from '../data/content'
 import { readAloud } from '../lib/readAloud'
@@ -108,12 +110,14 @@ function MistakeReview({ queue, onDone, say }: { queue: Mistake[]; onDone: () =>
         <div className="flash-said" lang="en">
           <del>{m.said}</del>
         </div>
+        <Reading text={m.said} />
         <div className="flash-line" />
         {revealed ? (
           <>
             <div className="flash-word" lang="en">
               {m.fixed}
             </div>
+            <Reading text={m.fixed} />
             <button type="button" className="listen" onClick={() => say(m.fixed)}>
               <Icon name="speaker" size={22} />
               Прослушать
@@ -152,7 +156,11 @@ interface Session {
 
 // Хорошо знакомое слово спрашиваем наоборот: по-русски → сказать по-английски вслух.
 const REVERSE_BOX = 3
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\s+/g, ' ').trim()
+// Для корейского пробелы не важны (распознавание ставит их по-разному), поэтому их убираем.
+const norm = (s: string) => {
+  const t = s.toLowerCase().replace(/[^a-z'\uAC00-\uD7A3 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+  return /[\uAC00-\uD7A3]/.test(t) ? t.replace(/ /g, '') : t
+}
 
 export default function Dictionary({ profile, active }: { profile: Profile; active: boolean }) {
   const say = (text: string) => readAloud(text)
@@ -190,7 +198,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
   function submitWord(e: React.FormEvent) {
     e.preventDefault()
     if (!en.trim() || !ru.trim()) {
-      setFormError('Заполните оба поля: английское слово и перевод.')
+      setFormError('Заполните оба поля: слово и перевод.')
       return
     }
     const key = en.trim().toLowerCase()
@@ -270,7 +278,11 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
     }
     setSession((s) => {
       if (!s || s.queue[s.index]?.id !== card.id) return s
-      const ok = !!text && ` ${norm(text)} `.includes(` ${norm(card.word)} `)
+      const w = norm(card.word)
+      // Корейское слово ищем по основе: 먹다 засчитываем и за 먹어요.
+      const ok = !!text && (/[\uAC00-\uD7A3]/.test(w)
+        ? norm(text).includes(w.length > 1 && w.endsWith('다') ? w.slice(0, -1) : w)
+        : ` ${norm(text)} `.includes(` ${w} `))
       return { ...s, revealed: true, heard: { text, ok } }
     })
   }
@@ -339,13 +351,14 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
                 <div className="flash-tr" lang="en">
                   {card.word}
                 </div>
+                <Reading text={card.word} />
                 <button type="button" className="listen" onClick={() => say(card.word)}>
                   <Icon name="speaker" size={22} />
                   Прослушать
                 </button>
               </>
             ) : (
-              <div className="flash-hint">Скажите это по-английски вслух</div>
+              <div className="flash-hint">Скажите это {target().ruIn} вслух</div>
             )}
           </div>
         ) : (
@@ -353,6 +366,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
             <div className="flash-word" lang="en">
               {card.word}
             </div>
+            <Reading text={card.word} />
             <button type="button" className="listen" onClick={() => say(card.word)}>
               <Icon name="speaker" size={22} />
               Прослушать
@@ -429,7 +443,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
             Мои ошибки ({Math.min(dueM.length, SESSION_SIZE)})
           </button>
           <p className="hint dict-done">
-            {dueM.length === 0 ? 'Ошибки на сегодня повторены' : 'Фразы, которые Анна исправила. Повторите правильный вариант.'}
+            {dueM.length === 0 ? 'Ошибки на сегодня повторены' : `Фразы, которые ${target().teacherRu.nom} исправила. Повторите правильный вариант.`}
           </p>
         </div>
       )}
@@ -447,7 +461,10 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
         {shown.map((w) => (
           <li key={w.id} className="word-row">
             <div className="word-main">
-              <div className="word-en" lang="en">{w.word}</div>
+              <div className="word-en" lang="en">
+                {w.word}
+                <Reading text={w.word} />
+              </div>
               <div className="word-ru">{w.translation}</div>
               <div className="word-box">
                 <span className="dots" aria-hidden="true">
@@ -478,8 +495,8 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
         <h2>Добавить слово</h2>
         <input
           type="text"
-          aria-label="По-английски"
-          placeholder="По-английски"
+          aria-label={`${target().ruIn[0].toUpperCase()}${target().ruIn.slice(1)}`}
+          placeholder={`${target().ruIn[0].toUpperCase()}${target().ruIn.slice(1)}`}
           value={en}
           onChange={(e) => setEn(e.target.value)}
         />

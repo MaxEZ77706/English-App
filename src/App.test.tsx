@@ -78,3 +78,16 @@ test('starting the next lesson from home opens it in the voice tab; free talk cl
   click(btn('Поговорить с Анной'))
   expect(voice.textContent).not.toContain('Урок 1 ·')
 })
+
+test('first start: choosing Korean gives lessons with Sora and its own progress', () => {
+  const el = mount()
+  click(el.querySelector('input[name=lang][value=ko]')!)
+  expect(el.textContent).toContain('Ваш уровень корейского')
+  type(el.querySelector('#age')!, '64')
+  click(el.querySelector('input[value=A1]')!)
+  act(() => (el.querySelector('form') as HTMLFormElement).requestSubmit())
+  expect(JSON.parse(localStorage.getItem('profile:ko')!)).toEqual({ age: 64, level: 'A1' })
+  expect(localStorage.getItem('profile')).toBeNull()
+  expect(el.textContent).toContain('Поговорить с Сорой')
+  expect(localStorage.getItem('target')).toBe('"ko"')
+})

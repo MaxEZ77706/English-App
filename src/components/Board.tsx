@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { target } from '../lib/target'
+import Reading from './Reading'
 import type { TopicWord } from '../lib/prompt'
 import Icon from './Icon'
 
@@ -48,6 +50,7 @@ export default function Board({
             <span className="board-en" lang="en">
               {w.word}
             </span>
+            <Reading text={w.word} className="board-reading" />
             <span className="board-ru">{w.translation}</span>
             {onSay && (
               <button type="button" className="board-say" aria-label={`Послушать ${w.word}`} onClick={() => onSay(w.word)}>
@@ -69,7 +72,7 @@ export default function Board({
           </a>
         </p>
       )}
-      {left > 0 && <p className="sr-only">Ещё слов: {left}. Они появятся, когда Анна их скажет.</p>}
+      {left > 0 && <p className="sr-only">Ещё слов: {left}. Они появятся, когда {target().teacherRu.nom} их скажет.</p>}
     </section>
   )
 }

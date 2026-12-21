@@ -1,3 +1,4 @@
+import { target } from './target'
 // Короткий отчёт за неделю для близких: сколько занимались, сколько уроков и слов. Отправляется в мессенджер.
 import { dayKey, streak, type Activity } from './activity'
 import type { Progress } from './lessons'
@@ -44,7 +45,7 @@ export function weeklyReport({
   const lessonsWeek = lessons.filter((l) => l.at >= days[0].getTime() && l.at <= now.getTime() + DAY).length
   const learned = words.filter((w) => w.box >= LEARNED_BOX).length
 
-  const lines = [`Английский с Анной: неделя ${period(days[0], days[6])}`]
+  const lines = [`${target().ru[0].toUpperCase()}${target().ru.slice(1)} с ${target().teacherRu.ins}: неделя ${period(days[0], days[6])}`]
   if (active === 0) lines.push('На этой неделе занятий не было.')
   else lines.push(`Занятия: ${active} ${plural(active, DAYS)} из 7, всего ${minutes} ${plural(minutes, MINUTES)}.`)
   if (inRow > 1) lines.push(`Без пропусков: ${inRow} ${plural(inRow, DAYS)} подряд.`)

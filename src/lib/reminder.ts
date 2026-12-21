@@ -1,3 +1,4 @@
+import { target } from './target'
 // Ежедневное напоминание об уроке: событие для календаря телефона (файл .ics), без сервера и уведомлений.
 
 export function parseTime(t: string): { h: number; m: number } | null {
@@ -30,13 +31,13 @@ export function reminderIcs(time: string, now: Date, appUrl: string): string {
     `DTSTART:${local(start)}`,
     `DTEND:${local(end)}`,
     'RRULE:FREQ=DAILY',
-    'SUMMARY:Урок английского с Анной',
-    'DESCRIPTION:Анна ждёт вас на урок. 15 минут английского.',
+    `SUMMARY:Урок ${target().ruGen} с ${target().teacherRu.ins}`,
+    `DESCRIPTION:${target().teacherRu.nom} ждёт вас на урок. 15 минут ${target().ruGen}.`,
     `URL:${appUrl}`,
     'BEGIN:VALARM',
     'TRIGGER:PT0M',
     'ACTION:DISPLAY',
-    'DESCRIPTION:Урок английского с Анной',
+    `DESCRIPTION:Урок ${target().ruGen} с ${target().teacherRu.ins}`,
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',

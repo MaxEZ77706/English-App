@@ -8,7 +8,7 @@ const DAY_MS = 86_400_000
 
 export type Mistake = { id: string; said: string; fixed: string; explanation: string; box: number; due: number }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim()
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9'\uAC00-\uD7A3 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
 export function loadMistakes(): Mistake[] {
   try {
@@ -34,7 +34,7 @@ function save(ms: Mistake[]): boolean {
 
 export function addMistake(said: string, fixed: string, explanation: string, now = Date.now()): void {
   // Фраза по-русски — это просьба перевести, а не ошибка; совпадение с исправлением — тоже не ошибка.
-  if (!/[a-z]/i.test(said) || norm(said) === norm(fixed) || !norm(fixed)) return
+  if (!/[a-z\uAC00-\uD7A3]/i.test(said) || norm(said) === norm(fixed) || !norm(fixed)) return
   const ms = loadMistakes()
   if (ms.some((m) => norm(m.fixed) === norm(fixed))) return
   ms.push({ id: crypto.randomUUID(), said: said.trim(), fixed: fixed.trim(), explanation: explanation.trim(), box: 1, due: now })
