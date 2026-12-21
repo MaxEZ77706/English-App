@@ -4,7 +4,7 @@ import Reading from '../components/Reading'
 import { Picture } from '../components/Board'
 import Face from '../components/Face'
 import Icon from '../components/Icon'
-import { courseDialogues, courseLessons, courseScenes } from '../data/content'
+import { bookLessons, courseDialogues, courseLessons, courseScenes } from '../data/content'
 import type { Dialogue } from '../data/dialogues'
 import Listening from './Listening'
 import { TOPICS, type Topic } from '../data/topics'
@@ -13,8 +13,8 @@ import { readAloud } from '../lib/readAloud'
 import { addTopic, loadTopics, loadWords, removeTopic } from '../lib/storage'
 import { wordOfDay } from '../lib/wordOfDay'
 import { MAX_TOPIC_CHARS } from '../data/topics'
-import { SECTIONS, type Lesson } from '../data/lessons'
-import { isOpen, loadProgress, nextLesson, passedCount } from '../lib/lessons'
+import { SECTIONS, lessonLabel, type Lesson } from '../data/lessons'
+import { bookPassedCount, isOpen, loadProgress, nextBookLesson, nextLesson, passedCount } from '../lib/lessons'
 
 function greeting(h: number): string {
   if (h < 5) return 'Доброй ночи'
@@ -58,6 +58,9 @@ export default function Home({
   const wd = wordOfDay(words, now)
 
   const [showAll, setShowAll] = useState(false)
+  const [showBook, setShowBook] = useState(false)
+  const book = bookLessons()
+  const nextBook = nextBookLesson(progress)
   const [locked, setLocked] = useState<string | null>(null) // id закрытого урока, под которым показываем подсказку
   const next = nextLesson(progress)
 
@@ -239,6 +242,73 @@ export default function Home({
           </div>
         )}
       </section>
+
+      {book.length > 0 && (
+        <section className="lessons book" aria-labelledby="book-h">
+          <div className="lessons-head">
+            <h2 id="book-h" className="home-h2">Учить корейский по книге</h2>
+            <span className="lessons-count">
+              Пройдено {bookPassedCount(progress)} из {book.length}
+            </span>
+          </div>
+          <p className="book-note">
+            Учебник «Корейский язык для казахстанцев», уровень 1. Откройте в книге ту же страницу: {target().teacherRu.nom} ведёт урок по ней.
+          </p>
+          {nextBook ? (
+            <div className="next-lesson">
+              <span className="next-n">
+                {lessonLabel(nextBook)} · стр. {nextBook.book?.page}
+              </span>
+              <span className="next-title">{nextBook.ru}</span>
+              <span className="next-goal">{nextBook.goal}</span>
+              <button type="button" className="btn next-go" onClick={() => onLesson(nextBook)}>
+                Начать урок
+              </button>
+            </div>
+          ) : (
+            <div className="next-lesson">
+              <span className="next-title">Вся книга пройдена</span>
+              <span className="next-goal">Можно повторить любой урок из списка.</span>
+            </div>
+          )}
+          <button type="button" className="lessons-toggle" aria-expanded={showBook} onClick={() => setShowBook(!showBook)}>
+            {showBook ? 'Скрыть список' : 'Все уроки по книге'}
+          </button>
+          {showBook && (
+            <div className="lesson-list">
+              {[...new Set(book.map((l) => l.section))].map((sec) => (
+                <div key={sec}>
+                  <h3 className="lesson-sec">{sec}</h3>
+                  <ul>
+                    {book.filter((l) => l.section === sec).map((l) => {
+                      const r = progress[l.id]
+                      return (
+                        <li key={l.id}>
+                          <button type="button" className={`lesson-row${r ? ' done' : ''}`} onClick={() => onLesson(l)}>
+                            <span className="lesson-mark" aria-hidden="true">
+                              {r ? <Icon name="check" size={18} /> : '▶'}
+                            </span>
+                            <span className="lesson-name">
+                              {l.n}. {l.ru}
+                              <span className="lesson-page"> · стр. {l.book?.page}</span>
+                            </span>
+                            {r && (
+                              <span className="lesson-stars" aria-label={`${r.stars} из 3 звёзд`}>
+                                {'★'.repeat(r.stars)}
+                                {'☆'.repeat(3 - r.stars)}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       <h2 className="home-h2">Свободный разговор</h2>
       <button type="button" className="talk-btn" onClick={() => onTalk(null)}>

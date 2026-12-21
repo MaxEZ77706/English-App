@@ -7,7 +7,7 @@ import { addPractice } from '../lib/activity'
 import { wordDiff } from '../lib/diff'
 import { fetchTopicWords } from '../lib/api'
 import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, sceneStart, type Mood, type Correction, type Recall, type TopicWord } from '../lib/prompt'
-import { lessonTopicName, type Lesson } from '../data/lessons'
+import { lessonLabel, lessonTopicName, type Lesson } from '../data/lessons'
 import { reviewWords, saveResult, starsFor } from '../lib/lessons'
 import { loadHistory, saveLesson } from '../lib/history'
 import { addMistake } from '../lib/mistakes'
@@ -342,7 +342,7 @@ export default function Voice({
       if (lines.some((x) => x.role === 'user')) {
         const tp = topicRef.current
         const lp = lessonRef.current
-        const title = lp ? `Урок ${lp.n}: ${lp.ru}` : tp?.scene ? `Сценка: ${tp.ru}` : tp ? `Тема: ${tp.ru}` : 'Свободный разговор'
+        const title = lp ? `${lessonLabel(lp)}: ${lp.ru}` : tp?.scene ? `Сценка: ${tp.ru}` : tp ? `Тема: ${tp.ru}` : 'Свободный разговор'
         saveLesson({ id: convIdRef.current, at: Date.now(), title, lines })
       }
       const secs = startedAtRef.current > 0 ? (Date.now() - startedAtRef.current) / 1000 : 0
@@ -389,7 +389,7 @@ export default function Voice({
     recordedRef.current = true
     saveResult(l.id, stars)
     onLessonDoneRef.current?.()
-    return `Урок ${l.n} пройден: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}. Следующий урок — на главной.`
+    return `${lessonLabel(l)} пройден: ${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}. Следующий урок — на главной.`
   }
 
   function fail(e: unknown) {
@@ -547,7 +547,19 @@ export default function Voice({
     }
     if (!t || t.scene) warmRef.current = []
     // В сценке новых слов нет: Анна играет роль, а не учит.
-    const wordsP = fresh && t && !l?.review && !t.scene ? wordsFor(deps, profile, t.en) : null
+    // Урок по книге: слова берём из книги, а не подбираем; буквы азбуки в словарь не сохраняем.
+    const book = l?.book
+    const wordsP =
+      fresh && t && !l?.review && !t.scene && book?.part !== 'abc'
+        ? book
+          ? Promise.resolve<TopicWord[]>(book.words)
+          : wordsFor(deps, profile, t.en)
+        : null
+    if (fresh && t && book?.part === 'abc') {
+      wordsRef.current = { topicId: t.id, words: book.words }
+      teachRef.current = book.words
+      setLessonWords({ topicId: t.id, words: book.words })
+    }
     if (fresh && t && l?.review) {
       // Повторение: новых слов нет, Анна повторяет слова, выученные в уроках раздела.
       const old = reviewWords(l, loadWords()).map((w) => ({ word: w.word, translation: w.translation }))
@@ -650,7 +662,9 @@ export default function Voice({
       // Показываем и учим только то, чего в словаре действительно не было.
       // Эмодзи и фото не хранятся в словаре — берём их из ответа сервера.
       const pics = new Map(got.map((w) => [w.word.trim().toLowerCase(), w]))
-      const added = addTopicWords(got, t.ru).added.map((w): TopicWord => {
+      const saved = addTopicWords(got, t.ru).added
+      // По книге учим все слова урока, даже уже знакомые; в словарь добавляются только новые.
+      const added = (book ? got : saved).map((w): TopicWord => {
         const p = pics.get(w.word.toLowerCase())
         const tw: TopicWord = { word: w.word, translation: w.translation }
         if (p?.emoji) tw.emoji = p.emoji
@@ -732,7 +746,7 @@ export default function Voice({
       <div className="call-top">
         {topic ? (
           <span className="call-topic">
-            <span className="call-topic-label">{lesson ? `Урок ${lesson.n} · ` : topic.scene ? 'Сценка: ' : 'Тема: '}</span>
+            <span className="call-topic-label">{lesson ? `${lessonLabel(lesson)} · ` : topic.scene ? 'Сценка: ' : 'Тема: '}</span>
             {lesson ? lesson.ru : topic.ru}
             {!running && onClearTopic && (
               <button type="button" className="topic-x" aria-label={lesson ? 'Выйти из урока' : 'Убрать тему'} onClick={onClearTopic}>
@@ -769,7 +783,8 @@ export default function Voice({
           words={boardWords}
           heard={heard}
           current={current}
-          done={!running && visible.length > 0}
+          // Буквы азбуки видны сразу: их проходят по порядку, как в книге.
+          done={(!running && visible.length > 0) || lesson?.book?.part === 'abc'}
           onSay={running ? undefined : (w) => readAloud(w)}
         />
       )}
@@ -779,7 +794,7 @@ export default function Voice({
           <div className="call-intro">
             <p>
               {lesson
-                ? `Урок ${lesson.n}: ${lesson.goal.toLowerCase()}.`
+                ? `${lessonLabel(lesson)}${lesson.book?.part === 'lesson' ? ` (стр. ${lesson.book.page})` : ''}: ${lesson.goal.toLowerCase()}.`
                 : topic?.scene
                   ? `Задание: ${topic.scene.task}`
                   : topic

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, test } from 'vitest'
 import { buildSystemPrompt, buildWordsPrompt, chatStart, cleanDone, cleanReply, lessonPlan, lessonStart, LESSON_START, sceneStart, parseWords, TOPIC_WORDS, WORDS_SCHEMA, parseReply, REPLY_SCHEMA, UNREADABLE_REPLY } from './prompt'
 
 describe('buildSystemPrompt', () => {
@@ -376,5 +376,38 @@ describe('role-play scenes', () => {
   })
   it('continuing a scene picks it up in character', () => {
     expect(sceneStart(scene, true)).toContain('Continue the scene where you left off')
+  })
+})
+
+describe('textbook lessons', () => {
+  const book = {
+    part: 'lesson' as const,
+    page: 171,
+    words: [{ word: '불고기', translation: 'пулькоги' }],
+    grammar: [{ form: '-고 싶다', ru: 'хочу что-то сделать.', example: '비빔밥을 먹고 싶어요.', exampleRu: 'Хочу съесть пибимпап.' }],
+    sound: 'Связывание звуков (연음)',
+    culture: 'На Новый год корейцы едят суп ттоккук.',
+    dialogue: [{ who: 'Ольга', ko: '뭐 먹고 싶어요?', ru: 'Что хотите поесть?' }],
+  }
+  const lesson = { n: 8, en: 'Food: ordering in a restaurant', goal: 'Научимся заказывать еду', pattern: '불고기 주세요.', scene: 'You are a waiter.', book }
+
+  test('Sora follows the chapter: page, book words, grammar, sound, own dialogue, culture, check', () => {
+    const t = lessonPlan(lesson, book.words)
+    expect(t).toContain('lesson 8 of the textbook')
+    expect(t).toContain('page 171')
+    expect(t).toContain('불고기 (пулькоги)')
+    expect(t).toContain('-고 싶다 — хочу что-то сделать. Example: 비빔밥을 먹고 싶어요.')
+    expect(t).toContain('Pronunciation: Связывание звуков (연음)')
+    expect(t).toContain('Ольга: 뭐 먹고 싶어요? (Что хотите поесть?)')
+    expect(t).toContain('ттоккук')
+    expect(t).toContain('[[done')
+  })
+
+  test('the alphabet lesson teaches letters and asks how they sound', () => {
+    const abc = { ...lesson, n: 1, en: 'Hangul: vowels', book: { ...book, part: 'abc' as const, page: 19, grammar: [], dialogue: [] } }
+    const t = lessonPlan(abc, [{ word: 'ㅏ', translation: 'а' }])
+    expect(t).toContain('Hangul alphabet lesson')
+    expect(t).toContain('ㅏ (а)')
+    expect(t).not.toContain('Grammar')
   })
 })

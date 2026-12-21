@@ -135,3 +135,34 @@ test('a listening dialogue opens with its first line playing; «Закончит
   act(() => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes('Закончить'))!.click())
   expect(el.textContent).toContain('Тренировка на слух')
 })
+
+test('Korean: the textbook section lists the alphabet and the book lessons with pages, all open', () => {
+  localStorage.setItem('target', '"ko"')
+  localStorage.setItem('lessons:ko', JSON.stringify({ ka1: { stars: 2, at: 1 } }))
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const onLesson = vi.fn()
+  act(() => createRoot(el).render(<Home active onTalk={vi.fn()} onLesson={onLesson} />))
+  const sec = el.querySelector('section.book')!
+  expect(sec.textContent).toContain('Учить корейский по книге')
+  expect(sec.textContent).toContain('Пройдено 1 из 18')
+  const card = sec.querySelector('.next-lesson')!
+  expect(card.textContent).toContain('Азбука 2')
+  act(() => (card.querySelector('button') as HTMLButtonElement).click())
+  expect(onLesson).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'ka2' }))
+  const toggle = [...sec.querySelectorAll('button')].find((b) => b.textContent === 'Все уроки по книге')!
+  act(() => toggle.click())
+  const rows = [...sec.querySelectorAll('.lesson-row')]
+  expect(rows).toHaveLength(18)
+  expect(rows.some((r) => r.classList.contains('locked'))).toBe(false)
+  expect(rows[3].textContent).toContain('стр. 31')
+  act(() => (rows[17] as HTMLButtonElement).click())
+  expect(onLesson).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'kb15' }))
+})
+
+test('English has no textbook section', () => {
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Home active onTalk={vi.fn()} />))
+  expect(el.querySelector('section.book')).toBeNull()
+})

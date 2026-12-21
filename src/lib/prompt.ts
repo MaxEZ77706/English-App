@@ -1,5 +1,6 @@
 import { currentTarget, type Target } from './target.js' // сервер (Node) требует расширение
 import type { Profile } from './types'
+import type { BookInfo } from '../data/lessons'
 
 // Язык урока: английский (Анна) или корейский (Сора). Всё, что зависит от языка, — здесь.
 type LangSpec = {
@@ -212,10 +213,11 @@ const RECALL_EXAMPLE = '[[recall cashier yes]] or [[recall cashier no]]'
 
 // Урок по программе: Анна ведёт его по плану и в конце ставит невидимую метку с результатом проверки.
 export function lessonPlan(
-  lesson: { n: number; en: string; goal: string; pattern: string; scene: string; review?: boolean },
+  lesson: { n: number; en: string; goal: string; pattern: string; scene: string; review?: boolean; book?: BookInfo },
   words: { word: string; translation: string }[],
   warm: { word: string; translation: string }[] = [],
 ): string {
+  if (lesson.book) return bookPlan({ ...lesson, book: lesson.book }, words, warm)
   const list = words.map((w) => `${w.word} (${w.translation})`).join(', ')
   const wordsStep = lesson.review
     ? words.length
@@ -234,6 +236,48 @@ export function lessonPlan(
     `Finish: praise the student and sum up the lesson in Russian in one sentence. At the very end of this last turn write the mark ${DONE_EXAMPLE} where N is the number of correct answers in the quick check (0-3). Write the mark only once, only at the end of the lesson. It is hidden from the student and is not read aloud.`,
   ]
   return `[The student has just joined lesson ${lesson.n} of the course: "${lesson.en}". Lead this lesson step by step, one short turn at a time:
+${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
+}
+
+// Урок по учебнику: Сора идёт по главе книги — буквы азбуки или слова, грамматика, произношение и диалог урока.
+function bookPlan(
+  lesson: { n: number; en: string; goal: string; pattern: string; scene: string; book: BookInfo },
+  words: { word: string; translation: string }[],
+  warm: { word: string; translation: string }[],
+): string {
+  const b = lesson.book
+  const list = words.map((w) => `${w.word} (${w.translation})`).join(', ')
+  const finish = `Finish: praise the student and sum up the lesson in Russian in one sentence. At the very end of this last turn write the mark ${DONE_EXAMPLE} where N is the number of correct answers in the quick check (0-3). Write the mark only once, only at the end of the lesson. It is hidden from the student and is not read aloud.`
+  if (b.part === 'abc') {
+    const steps = [
+      `Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}». This is part ${lesson.n} of the Hangul alphabet from the textbook, page ${b.page}.`,
+      ...(b.culture ? [`In one or two Russian sentences tell this: ${b.culture}`] : []),
+      `Teach these letters or syllables one at a time, in this order: ${list}. They are shown on the screen with their Russian sound. For each: say it clearly, explain in Russian how it sounds and how it looks, and ask the student to say it.`,
+      `Sound tip: ${b.sound}. Explain it in one or two Russian sentences.`,
+      `Reading practice: ${lesson.scene} Use the word "${lesson.pattern}" and other simple syllables made of these letters.`,
+      'Quick check: ask exactly 3 short questions, one at a time: say a letter or syllable from this lesson by name or describe it, and ask the student to say how it sounds. Count the correct answers.',
+      finish,
+    ]
+    return `[The student has just joined a Hangul alphabet lesson: "${lesson.en}". Lead it step by step, one short turn at a time:
+${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
+  }
+  const grammar = b.grammar.map((g) => `${g.form} — ${g.ru} Example: ${g.example} (${g.exampleRu})`).join('; ')
+  const dialogue = b.dialogue.map((d) => `${d.who}: ${d.ko} (${d.ru})`).join(' / ')
+  const steps = [
+    `Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}». Say that this is lesson ${lesson.n} of the textbook and it starts on page ${b.page}, so she can open the book there.`,
+    ...(warm.length ? [`Warm-up: ${warmupStep(warm)}`] : []),
+    words.length
+      ? `Words of this lesson from the textbook, one at a time, in this order: ${list}. They are shown on the screen. Use each in a simple sentence and let the student say it.`
+      : 'Teach 8-10 useful words for this topic one at a time.',
+    `Grammar of this lesson, one point at a time: ${grammar}. Explain each point in Russian in one or two short sentences, give the example, then ask the student to make her own short sentence with it.`,
+    `Pronunciation: ${b.sound}. Explain it in one or two Russian sentences and let the student repeat one example word.`,
+    `Model dialogue: read it line by line, then ask the student to say the lines of one speaker: ${dialogue}.`,
+    `Role-play: ${lesson.scene} Keep it short and simple, a few turns, using the words and grammar of this lesson.`,
+    ...(b.culture ? [`Culture note in one or two Russian sentences: ${b.culture}`] : []),
+    'Quick check: ask exactly 3 short questions about the words and the grammar of this lesson, one at a time, and count the correct answers.',
+    finish,
+  ]
+  return `[The student has just joined lesson ${lesson.n} of the textbook course: "${lesson.en}". The lesson is long: if time runs short, it is fine to stop after any step and continue next time. Lead it step by step, one short turn at a time:
 ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
 }
 

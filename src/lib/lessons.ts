@@ -1,5 +1,5 @@
 import { keyFor } from './target'
-import { courseLessons } from '../data/content'
+import { bookLessons, courseLessons } from '../data/content'
 import { SECTIONS, lessonTopicName, type Lesson } from '../data/lessons'
 import type { Word } from './types'
 
@@ -63,4 +63,13 @@ export function reviewWords(l: Lesson, words: Word[]): Word[] {
   }
   const own = titles(l.section)
   return words.filter((w) => w.topic && own.includes(w.topic)).slice(-10)
+}
+
+// Уроки по книге открыты все: их проходят вслед за бумажной книгой. Следующий — первый непройденный.
+export function nextBookLesson(p: Progress): Lesson | null {
+  return bookLessons().find((l) => !p[l.id]) ?? null
+}
+
+export function bookPassedCount(p: Progress): number {
+  return bookLessons().filter((l) => p[l.id]).length
 }

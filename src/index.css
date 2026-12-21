@@ -443,3 +443,8 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .word-en .reading, .topic-words .reading { display: inline; margin-left: 6px; font-size: 15px; }
 .line-reading { margin-top: 4px; }
 .board-reading { font-size: 14px; line-height: 18px; }
+
+/* Уроки по учебнику */
+.lessons.book { margin-top: 24px; }
+.book-note { font-size: 16px; color: var(--muted); line-height: 1.4; margin: 0 0 12px; }
+.lesson-page { color: var(--muted); font-size: 0.9em; }

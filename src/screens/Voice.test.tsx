@@ -831,3 +831,48 @@ test('a finished voice lesson is saved to history and can be opened from the emp
   expect(el.textContent).toContain('Прошлые уроки')
   expect(el.textContent).toContain('Свободный разговор')
 })
+
+const bookInfo = {
+  part: 'lesson' as const,
+  page: 171,
+  words: [{ word: '불고기', translation: 'пулькоги' }, { word: '맛있다', translation: 'вкусный' }],
+  grammar: [{ form: '-고 싶다', ru: 'хочу.', example: '먹고 싶어요.', exampleRu: 'Хочу есть.' }],
+  sound: 'Связывание (연음)',
+  culture: '',
+  dialogue: [{ who: 'Ольга', ko: '불고기 주세요.', ru: 'Пулькоги, пожалуйста.' }],
+}
+const bookLesson = { id: 'kb08', n: 8, section: 'Уроки учебника', ru: 'Еда', en: 'Food', goal: 'Научимся заказывать еду', pattern: '불고기 주세요.', scene: 'You are a waiter.', book: bookInfo }
+
+test('a textbook lesson teaches the book words (no AI word search), saves the new ones and shows the page', async () => {
+  localStorage.clear()
+  localStorage.setItem('words', JSON.stringify([{ id: '1', word: '맛있다', translation: 'вкусный', box: 1, due: 0 }]))
+  stubServer()
+  const topicWords = vi.fn(async () => [])
+  const f = fakes({ topicWords })
+  const { el } = mountLesson(f.deps, bookLesson)
+  expect(el.textContent).toContain('Учебник, урок 8 · Еда')
+  expect(el.textContent).toContain('(стр. 171)')
+  click(el, 'Начать урок')
+  await flush()
+  expect(topicWords).not.toHaveBeenCalled()
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('불고기 (пулькоги), 맛있다 (вкусный)')
+  const saved = JSON.parse(localStorage.getItem('words')!) as { word: string; topic?: string }[]
+  expect(saved.map((w) => [w.word, w.topic])).toEqual([['맛있다', undefined], ['불고기', 'Учебник, урок 8 · Еда']])
+})
+
+test('an alphabet lesson shows the letters but does not put them into the dictionary', async () => {
+  localStorage.clear()
+  stubServer()
+  const topicWords = vi.fn(async () => [])
+  const f = fakes({ topicWords })
+  const abc = { ...bookLesson, id: 'ka1', n: 1, ru: 'Гласные', en: 'Hangul: vowels', book: { ...bookInfo, part: 'abc' as const, page: 19, words: [{ word: 'ㅏ', translation: 'а' }] } }
+  const { el } = mountLesson(f.deps, abc)
+  expect(el.textContent).toContain('Азбука 1 · Гласные')
+  click(el, 'Начать урок')
+  await flush()
+  expect(topicWords).not.toHaveBeenCalled()
+  expect(talkBodies()[0].messages[0].content).toContain('ㅏ (а)')
+  expect(el.querySelector('.board')!.textContent).toContain('ㅏ')
+  expect(localStorage.getItem('words')).toBeNull()
+})

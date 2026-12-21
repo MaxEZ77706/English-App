@@ -9,6 +9,18 @@ export type Lesson = {
   pattern: string // главная фраза-образец
   scene: string // сценка для Анны
   review?: boolean // урок-повторение: без новых слов
+  book?: BookInfo // урок по учебнику «Корейский язык для казахстанцев»
+}
+
+// Урок по учебнику: темы, слова и грамматика взяты из книги, примеры и диалоги — свои.
+export type BookInfo = {
+  part: 'abc' | 'lesson' // азбука хангыля или урок учебника
+  page: number // страница книги, с которой начинается урок
+  words: { word: string; translation: string }[] // слова урока из книги (для азбуки — буквы и слоги)
+  grammar: { form: string; ru: string; example: string; exampleRu: string }[] // грамматика урока, пример свой
+  sound: string // тема произношения
+  culture: string // заметка о культуре своими словами
+  dialogue: { who: string; ko: string; ru: string }[] // свой короткий диалог-образец
 }
 
 export const SECTIONS = ['О себе', 'Еда и покупки', 'Город и поездки', 'Здоровье и общение'] as const
@@ -47,5 +59,12 @@ export function lessonById(id: string): Lesson | undefined {
 
 // Раздел словаря для слов урока: отличается от свободных тем с таким же названием.
 export function lessonTopicName(l: Lesson): string {
-  return `Урок ${l.n} · ${l.ru}`
+  return `${lessonLabel(l)} · ${l.ru}`
+}
+
+// Как называть урок на экране: «Урок 3», «Учебник, урок 3» или «Азбука 1».
+export function lessonLabel(l: Lesson): string {
+  if (l.book?.part === 'abc') return `Азбука ${l.n}`
+  if (l.book) return `Учебник, урок ${l.n}`
+  return `Урок ${l.n}`
 }
