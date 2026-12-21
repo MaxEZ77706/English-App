@@ -17,3 +17,11 @@ test('lesson 3 asks Sora to teach how -아/어요 is built from the stem and the
   expect(t).toContain('если это ㅏ или ㅗ, добавьте -아요')
   expect(t).toContain('가+아요 → 가요')
 })
+
+test('a textbook lesson explains grammar right after the greeting, before the words', () => {
+  const l = BOOK_LESSONS[2]
+  const t = lessonPlan(l, l.book!.words)
+  expect(t.indexOf('Grammar first')).toBeGreaterThan(t.indexOf('Greet the student'))
+  expect(t.indexOf('Grammar first')).toBeLessThan(t.indexOf('Words of this lesson'))
+  expect(t).toContain('whenever a word or a line uses a grammar form')
+})

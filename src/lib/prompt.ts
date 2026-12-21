@@ -269,11 +269,11 @@ ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
   const names = [...new Set(b.dialogue.map((d) => d.who))].join(', ')
   const steps = [
     `Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}». Say that this is lesson ${lesson.n} of the textbook and it starts on page ${b.page}, so she can open the book there.`,
+    `Grammar first, right after the greeting, before the words: ${grammar}. Take one point at a time, each over several short turns. For each point teach the rule, not just the ready form: in simple Russian explain what it means and exactly how the form is built — which part of the word to take (the stem without 다), how to choose between the variants and why. Show it step by step on two or three words of this lesson, then give the student another word, ask her to build the form herself and check her answer. Never give only a ready form like 먹어요 without explaining how it is made.`,
     ...(warm.length ? [`Warm-up: ${warmupStep(warm)}`] : []),
     words.length
       ? `Words of this lesson from the textbook, one at a time, in this order: ${list}. They are shown on the screen. Use each in a simple sentence and let the student say it.`
       : 'Teach 8-10 useful words for this topic one at a time.',
-    `Grammar of this lesson, one point at a time, each over several short turns: ${grammar}. For each point teach the rule, not just the ready form: in simple Russian explain what it means and exactly how the form is built — which part of the word to take (the stem without 다), how to choose between the variants and why. Show it step by step on two or three words of this lesson, then give the student another word, ask her to build the form herself and check her answer. Never give only a ready form like 먹어요 without explaining how it is made.`,
     `Pronunciation: ${b.sound}. Explain it in one or two Russian sentences and let the student repeat one example word.`,
     `Model dialogue: read it line by line, then ask the student to say the lines of one speaker: ${dialogue}.`,
     `Role-play: ${lesson.scene} Keep it short and simple, a few turns, using the words and grammar of this lesson.`,
@@ -281,7 +281,7 @@ ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
     'Quick check: ask exactly 3 short questions about the words and the grammar of this lesson, one at a time, and count the correct answers.',
     finish,
   ]
-  return `[The student has just joined lesson ${lesson.n} of the textbook course: "${lesson.en}". The lesson is long: if time runs short, it is fine to stop after any step and continue next time. The names in the examples and the dialogue (${names}) are characters, not the student: never call the student by them. Lead it step by step, one short turn at a time:
+  return `[The student has just joined lesson ${lesson.n} of the textbook course: "${lesson.en}". The lesson is long: if time runs short, it is fine to stop after any step and continue next time. The names in the examples and the dialogue (${names}) are characters, not the student: never call the student by them. Later in the lesson, whenever a word or a line uses a grammar form, say in one short Russian sentence how that form is built (for example: 먹다 → убираем 다 → 먹 → последняя гласная ㅓ → 먹어요). Lead it step by step, one short turn at a time:
 ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
 }
 
