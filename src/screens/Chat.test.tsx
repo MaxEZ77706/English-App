@@ -182,3 +182,27 @@ test('a word saved from a reply in a topic chat gets the topic', async () => {
   act(() => chip.click())
   expect(JSON.parse(localStorage.getItem('words')!)).toEqual([expect.objectContaining({ word: 'cashier', topic: 'Магазин' })])
 })
+
+test('«Спросить о правиле» starts a chat about that rule, and the teacher answers questions about it', async () => {
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ raw: JSON.stringify({ reply: 'Смотрите: убираем 다, остаётся 먹.', correction: null, newWords: [] }) }) })
+  vi.stubGlobal('fetch', fetchMock)
+  const rule = { form: '-아/어요', ru: 'Так глагол спрягается.', example: '먹어요.', exampleRu: 'Ем.' }
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<Chat profile={profile} ask={{ id: 1, rule }} />))
+  await flush()
+  const body = JSON.parse(fetchMock.mock.calls[0][1].body)
+  expect(body.messages[0].content).toContain('grammar rule «-아/어요»')
+  expect(body.messages[0].content).toContain('Так глагол спрягается.')
+  expect(el.textContent).toContain('Тема: правило -아/어요')
+  expect(el.textContent).toContain('убираем 다')
+  typeMsg(el, 'А почему не 먹아요?')
+  sendClick(el)
+  await flush()
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).messages.at(-1).content).toBe('А почему не 먹아요?')
+  // Тот же вопрос при повторном рендере не начинает разговор заново.
+  act(() => root.render(<Chat profile={profile} ask={{ id: 1, rule }} />))
+  await flush()
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+})

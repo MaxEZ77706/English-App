@@ -82,6 +82,7 @@ Conversation rules:
 - Adapt topics and tone to a ${p.age}-year-old person.
 - If the user writes in Russian, answer helpfully and gently encourage them to try in ${L.name}.
 - If the user asks why a form is like that («почему?»), explain the rule in Russian in the reply: what the form means, how it is built from the word and why, with one more example.
+- If the conversation is about a grammar rule (the first message says so), write the reply in Russian with ${L.name} examples and answer every question about the rule; corrections stay null for questions asked in Russian.
 
 Corrections:
 - Only correct real mistakes in the user's last message (grammar, wrong words, spelling). Ignore punctuation and capitalisation trifles.
@@ -344,6 +345,11 @@ export function lessonResume(lesson: { n: number }, words: { word: string; trans
 export function chatStart(topic: string, words: { word: string; translation: string }[] = []): string {
   const base = `The student opened the text chat and chose the topic "${topic}". Greet them and start a short, friendly conversation on this topic with one simple question.`
   return words.length ? `[${base} ${teachWords(words, 'chat')}]` : `[${base}]`
+}
+
+// Чат о правиле грамматики из карточки «Грамматика урока»: учитель объясняет его и отвечает на вопросы.
+export function chatRule(r: { form: string; ru: string; example: string; exampleRu: string }): string {
+  return `[The student opened the grammar rule «${r.form}» from her textbook and tapped «ask the teacher». The rule as the student sees it: ${r.ru} Example: ${r.example} — ${r.exampleRu}. This conversation is about this rule. In the reply, in simple Russian, explain the rule step by step in 3-4 short sentences (what it means, how the form is built and why), show it on one more word, then ask what is unclear. Answer all her questions about it in Russian, with short examples. When she says it is clear, give her one word and ask her to build the form herself, then check it.]`
 }
 
 function teachWords(words: { word: string; translation: string }[], where: 'lesson' | 'chat'): string {

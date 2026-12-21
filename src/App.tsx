@@ -5,7 +5,7 @@ import type { Profile as ProfileData } from './lib/types'
 import Icon, { type IconName } from './components/Icon'
 import Chat from './screens/Chat'
 import type { Topic } from './data/topics'
-import type { Lesson } from './data/lessons'
+import type { BookInfo, Lesson } from './data/lessons'
 import Dictionary from './screens/Dictionary'
 import Home from './screens/Home'
 import Onboarding from './screens/Onboarding'
@@ -26,6 +26,12 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('home')
   const [topic, setTopic] = useState<Topic | null>(null)
   const [lesson, setLesson] = useState<Lesson | null>(null)
+  const [ask, setAsk] = useState<{ id: number; rule: BookInfo['grammar'][number] } | null>(null)
+  // «Спросить о правиле»: чат с учителем об этом правиле.
+  const askRule = (rule: BookInfo['grammar'][number]) => {
+    setAsk((a) => ({ id: (a?.id ?? 0) + 1, rule }))
+    setTab('chat')
+  }
 
   if (!profile) {
     // Второй язык: возраст уже известен из профиля первого.
@@ -60,6 +66,7 @@ export default function App() {
             setLesson(l)
             setTab('voice')
           }}
+          onAsk={askRule}
         />
       </div>
       <div hidden={tab !== 'voice'}>
@@ -68,6 +75,7 @@ export default function App() {
           active={tab === 'voice'}
           topic={topic}
           lesson={lesson}
+          onAsk={askRule}
           onClearTopic={() => {
             setTopic(null)
             setLesson(null)
@@ -75,7 +83,7 @@ export default function App() {
         />
       </div>
       <div hidden={tab !== 'chat'}>
-        <Chat profile={profile} active={tab === 'chat'} />
+        <Chat profile={profile} active={tab === 'chat'} ask={ask} />
       </div>
       <div hidden={tab !== 'dict'}>
         <Dictionary profile={profile} active={tab === 'dict'} />

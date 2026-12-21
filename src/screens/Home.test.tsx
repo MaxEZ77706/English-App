@@ -142,7 +142,8 @@ test('Korean: the textbook section lists the alphabet and the book lessons with 
   const el = document.createElement('div')
   document.body.appendChild(el)
   const onLesson = vi.fn()
-  act(() => createRoot(el).render(<Home active onTalk={vi.fn()} onLesson={onLesson} />))
+  const onAsk = vi.fn()
+  act(() => createRoot(el).render(<Home active onTalk={vi.fn()} onLesson={onLesson} onAsk={onAsk} />))
   const sec = el.querySelector('section.book')!
   expect(sec.textContent).toContain('Учить корейский по книге')
   expect(sec.textContent).toContain('Пройдено 1 из 18')
@@ -162,6 +163,9 @@ test('Korean: the textbook section lists the alphabet and the book lessons with 
   expect(rules[2].textContent).toContain('Правила урока')
   expect(rules[2].textContent).toContain('4 правила')
   expect(rules[2].textContent).toContain('уберите 다')
+  const ask = [...rules[2].querySelectorAll('button')].find((b) => b.textContent?.includes('Спросить о правиле'))!
+  act(() => ask.click())
+  expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ form: '-아/어요' }))
   act(() => (rows[17] as HTMLButtonElement).click())
   expect(onLesson).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'kb15' }))
 })

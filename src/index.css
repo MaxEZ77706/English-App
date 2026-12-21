@@ -468,3 +468,4 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .rules.compact .rules-count { font-size: 15px; }
 .rule-step { display: block; }
 .rule-step + .rule-step { margin-top: 4px; }
+.rule-ask { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding: 8px 14px; font-size: 16px; }

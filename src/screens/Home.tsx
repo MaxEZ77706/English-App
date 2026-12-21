@@ -14,7 +14,7 @@ import { readAloud } from '../lib/readAloud'
 import { addTopic, loadTopics, loadWords, removeTopic } from '../lib/storage'
 import { wordOfDay } from '../lib/wordOfDay'
 import { MAX_TOPIC_CHARS } from '../data/topics'
-import { SECTIONS, lessonLabel, type Lesson } from '../data/lessons'
+import { SECTIONS, lessonLabel, type BookInfo, type Lesson } from '../data/lessons'
 import { bookPassedCount, isOpen, loadProgress, nextBookLesson, nextLesson, passedCount } from '../lib/lessons'
 
 function greeting(h: number): string {
@@ -38,10 +38,12 @@ export default function Home({
   active,
   onTalk,
   onLesson = () => {},
+  onAsk,
 }: {
   active: boolean
   onTalk: (topic: Topic | null) => void
   onLesson?: (lesson: Lesson) => void
+  onAsk?: (rule: BookInfo['grammar'][number]) => void
 }) {
   const [activity, setActivity] = useState(loadActivity)
   const [progress, setProgress] = useState(loadProgress)
@@ -300,7 +302,7 @@ export default function Home({
                               </span>
                             )}
                           </button>
-                          {l.book?.part === 'lesson' && <BookRules grammar={l.book.grammar} title="Правила урока" compact />}
+                          {l.book?.part === 'lesson' && <BookRules grammar={l.book.grammar} title="Правила урока" compact onAsk={onAsk} />}
                         </li>
                       )
                     })}

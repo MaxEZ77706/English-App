@@ -7,7 +7,8 @@ import TopicWords from '../components/TopicWords'
 import { TOPICS, type Topic } from '../data/topics'
 import { useEffect, useRef, useState } from 'react'
 import { fetchTopicWords, sendChat, type ChatError } from '../lib/api'
-import { chatStart } from '../lib/prompt'
+import { chatRule, chatStart } from '../lib/prompt'
+import type { BookInfo } from '../data/lessons'
 import { readAloud } from '../lib/readAloud'
 import { canListen, listen } from '../lib/speech'
 import { addTopicWords, addWordChecked, loadChat, loadTopics, loadWords, saveChat, STORAGE_FULL } from '../lib/storage'
@@ -41,9 +42,12 @@ const keyOf = (w: string) => w.trim().toLowerCase()
 export default function Chat({
   profile,
   active = true,
+  ask = null,
 }: {
   profile: Profile
   active?: boolean
+  // Вопрос о правиле из карточки «Грамматика урока»; id меняется при каждом нажатии.
+  ask?: { id: number; rule: BookInfo['grammar'][number] } | null
 }) {
   const [msgs, setMsgs] = useState<ChatMsg[]>(loadChat)
   const [input, setInput] = useState('')
@@ -121,6 +125,18 @@ export default function Chat({
     void request([opener])
   }
 
+  // «Спросить Сору» у правила: новый разговор об этом правиле.
+  const askedRef = useRef(0)
+  useEffect(() => {
+    if (!ask || ask.id === askedRef.current) return
+    askedRef.current = ask.id
+    genRef.current++
+    const opener: ChatMsg = { role: 'user', text: chatRule(ask.rule), hidden: true, topic: `правило ${ask.rule.form}`, rule: true }
+    update([opener])
+    void request([opener])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask])
+
   function newChat() {
     if (!confirm('Начать новый разговор? Текущая переписка будет удалена.')) return
     genRef.current++
@@ -130,7 +146,7 @@ export default function Chat({
   }
 
   function learn(word: string, translation: string) {
-    if (!addWordChecked(word, translation, undefined, chatTopic?.topic).ok) {
+    if (!addWordChecked(word, translation, undefined, chatTopic?.rule ? undefined : chatTopic?.topic).ok) {
       setSaveError(STORAGE_FULL)
       return
     }

@@ -1,5 +1,6 @@
 import type { BookInfo } from '../data/lessons'
 import Reading from './Reading'
+import Icon from './Icon'
 
 const rulesWord = (n: number) => {
   const d = n % 10
@@ -10,7 +11,18 @@ const rulesWord = (n: number) => {
 }
 
 // Правила грамматики урока по книге: как строится форма, пример и перевод. Свёрнуто, открывается нажатием.
-export default function BookRules({ grammar, title = 'Грамматика урока', compact = false }: { grammar: BookInfo['grammar']; title?: string; compact?: boolean }) {
+export default function BookRules({
+  grammar,
+  title = 'Грамматика урока',
+  compact = false,
+  onAsk,
+}: {
+  grammar: BookInfo['grammar']
+  title?: string
+  compact?: boolean
+  // Открыть чат, где учитель объясняет это правило и отвечает на вопросы.
+  onAsk?: (rule: BookInfo['grammar'][number]) => void
+}) {
   if (grammar.length === 0) return null
   return (
     <details className={`rules${compact ? ' compact' : ''}`}>
@@ -38,6 +50,12 @@ export default function BookRules({ grammar, title = 'Грамматика ур�
               <span lang="ko">{g.example}</span> <Reading text={g.example} />
               <span className="rule-ex-ru">{g.exampleRu}</span>
             </p>
+            {onAsk && (
+              <button type="button" className="btn rule-ask" onClick={() => onAsk(g)}>
+                <Icon name="chat" size={18} />
+                Спросить о правиле
+              </button>
+            )}
           </li>
         ))}
       </ol>

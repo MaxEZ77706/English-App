@@ -7,7 +7,7 @@ import { addPractice } from '../lib/activity'
 import { wordDiff } from '../lib/diff'
 import { fetchTopicWords } from '../lib/api'
 import { LESSON_MINUTES, SILENCE_SECONDS, cleanReply, lessonPlan, lessonResume, lessonStart, sceneStart, type Mood, type Correction, type Recall, type TopicWord } from '../lib/prompt'
-import { lessonLabel, lessonTopicName, type Lesson } from '../data/lessons'
+import { lessonLabel, lessonTopicName, type BookInfo, type Lesson } from '../data/lessons'
 import { reviewWords, saveResult, starsFor } from '../lib/lessons'
 import { loadHistory, saveLesson } from '../lib/history'
 import { addMistake } from '../lib/mistakes'
@@ -127,6 +127,7 @@ export default function Voice({
   lesson = null,
   onClearTopic,
   onLessonDone,
+  onAsk,
 }: {
   profile: Profile
   active?: boolean
@@ -135,6 +136,7 @@ export default function Voice({
   lesson?: Lesson | null
   onClearTopic?: () => void
   onLessonDone?: () => void
+  onAsk?: (rule: BookInfo['grammar'][number]) => void
 }) {
   // Урок по программе работает как тема: свои слова, доска и раздел в словаре.
   const topic: Topic | null = useMemo(
@@ -790,7 +792,7 @@ export default function Voice({
         />
       )}
 
-      {lesson?.book?.part === 'lesson' && <BookRules grammar={lesson.book.grammar} />}
+      {lesson?.book?.part === 'lesson' && <BookRules grammar={lesson.book.grammar} onAsk={running ? undefined : onAsk} />}
 
       <div className="chat-list call-list" aria-live="polite">
         {visible.length === 0 && !running && (
