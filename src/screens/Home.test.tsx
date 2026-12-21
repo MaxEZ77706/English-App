@@ -156,6 +156,12 @@ test('Korean: the textbook section lists the alphabet and the book lessons with 
   expect(rows).toHaveLength(18)
   expect(rows.some((r) => r.classList.contains('locked'))).toBe(false)
   expect(rows[3].textContent).toContain('стр. 31')
+  // У уроков учебника есть свои правила, у азбуки нет.
+  const rules = [...sec.querySelectorAll('details.rules')]
+  expect(rules).toHaveLength(15)
+  expect(rules[2].textContent).toContain('Правила урока')
+  expect(rules[2].textContent).toContain('4 правила')
+  expect(rules[2].textContent).toContain('уберите 다')
   act(() => (rows[17] as HTMLButtonElement).click())
   expect(onLesson).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'kb15' }))
 })

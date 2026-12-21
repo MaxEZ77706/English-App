@@ -4,6 +4,7 @@ import Reading from '../components/Reading'
 import { Picture } from '../components/Board'
 import Face from '../components/Face'
 import Icon from '../components/Icon'
+import BookRules from '../components/BookRules'
 import { bookLessons, courseDialogues, courseLessons, courseScenes } from '../data/content'
 import type { Dialogue } from '../data/dialogues'
 import Listening from './Listening'
@@ -299,6 +300,7 @@ export default function Home({
                               </span>
                             )}
                           </button>
+                          {l.book?.part === 'lesson' && <BookRules grammar={l.book.grammar} title="Правила урока" compact />}
                         </li>
                       )
                     })}

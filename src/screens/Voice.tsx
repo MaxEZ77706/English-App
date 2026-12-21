@@ -18,6 +18,7 @@ import { review, warmupWords } from '../lib/srs'
 import { markEnglish } from '../lib/teacher/lang'
 import Face from '../components/Face'
 import Said from '../components/Said'
+import BookRules from '../components/BookRules'
 import Board from '../components/Board'
 import { heardWords } from '../lib/board'
 import { spokenUpTo } from '../lib/karaoke'
@@ -788,6 +789,8 @@ export default function Voice({
           onSay={running ? undefined : (w) => readAloud(w)}
         />
       )}
+
+      {lesson?.book?.part === 'lesson' && <BookRules grammar={lesson.book.grammar} />}
 
       <div className="chat-list call-list" aria-live="polite">
         {visible.length === 0 && !running && (

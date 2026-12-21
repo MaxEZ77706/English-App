@@ -852,6 +852,11 @@ test('a textbook lesson teaches the book words (no AI word search), saves the ne
   const { el } = mountLesson(f.deps, bookLesson)
   expect(el.textContent).toContain('Учебник, урок 8 · Еда')
   expect(el.textContent).toContain('(стр. 171)')
+  const rules = el.querySelector('details.rules')!
+  expect(rules.textContent).toContain('Грамматика урока')
+  expect(rules.textContent).toContain('1 правило')
+  expect(rules.textContent).toContain('-고 싶다')
+  expect(rules.textContent).toContain('Хочу есть.')
   click(el, 'Начать урок')
   await flush()
   expect(topicWords).not.toHaveBeenCalled()
@@ -874,5 +879,6 @@ test('an alphabet lesson shows the letters but does not put them into the dictio
   expect(topicWords).not.toHaveBeenCalled()
   expect(talkBodies()[0].messages[0].content).toContain('ㅏ (а)')
   expect(el.querySelector('.board')!.textContent).toContain('ㅏ')
+  expect(el.querySelector('details.rules')).toBeNull()
   expect(localStorage.getItem('words')).toBeNull()
 })

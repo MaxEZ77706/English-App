@@ -448,3 +448,23 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .lessons.book { margin-top: 24px; }
 .book-note { font-size: 16px; color: var(--muted); line-height: 1.4; margin: 0 0 12px; }
 .lesson-page { color: var(--muted); font-size: 0.9em; }
+
+/* Правила грамматики урока по книге */
+.rules { margin: 4px 20px 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
+.rules summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; font-size: 18px; font-weight: 500; cursor: pointer; list-style: none; }
+.rules summary::-webkit-details-marker { display: none; }
+.rules summary::after { content: '▾'; color: var(--muted); transition: transform 0.2s ease; }
+.rules[open] summary::after { transform: rotate(180deg); }
+.rules-count { margin-left: auto; font-size: 16px; font-weight: 400; color: var(--muted); }
+.rules-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0 16px 16px; list-style: none; }
+.rule { padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+.rule-form { font-size: 20px; font-weight: 600; color: var(--en); }
+.rule-ru { margin: 8px 0; font-size: 17px; line-height: 1.5; }
+.rule-ex { margin: 0; font-size: 18px; }
+.rule-ex .reading { margin-left: 4px; }
+.rule-ex-ru { display: block; margin-top: 4px; font-size: 16px; color: var(--muted); }
+.rules.compact { margin: 6px 0 0; border-radius: 14px; }
+.rules.compact summary { min-height: 44px; padding: 6px 14px; font-size: 16px; }
+.rules.compact .rules-count { font-size: 15px; }
+.rule-step { display: block; }
+.rule-step + .rule-step { margin-top: 4px; }
