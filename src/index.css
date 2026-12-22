@@ -468,4 +468,16 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .rules.compact .rules-count { font-size: 15px; }
 .rule-step { display: block; }
 .rule-step + .rule-step { margin-top: 4px; }
-.rule-ask { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 12px; padding: 8px 14px; font-size: 16px; }
+.rule-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+.rule-score { font-size: 16px; font-weight: 500; color: var(--ok); }
+.rule-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.rule-btns .btn { display: inline-flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 14px; font-size: 17px; }
+/* Тренировка по правилу */
+.practice { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.practice-head { display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--muted); }
+.practice-close { min-height: 44px; padding: 0 4px; font: inherit; color: var(--accent); background: none; border: 0; cursor: pointer; }
+.practice-q { margin: 4px 0; font-size: 24px; line-height: 34px; font-weight: 600; }
+.practice-ru { margin: 0 0 12px; font-size: 18px; color: var(--muted); }
+.practice-option { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.practice-option:disabled { background: var(--surface); border-color: var(--line); color: var(--text); }
+.practice-why { margin-top: 12px; font-size: 18px; line-height: 1.5; }

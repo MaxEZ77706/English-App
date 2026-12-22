@@ -5,7 +5,7 @@ import { keyFor } from './target'
 const APP = 'english-mom'
 const VERSION = 1
 // Всё, что приложение хранит в памяти телефона.
-export const BACKUP_KEYS = ['profile', 'words', 'chat', 'topics', 'lessons', 'activity', 'seeded', 'mistakes', 'textSize', 'history'] as const
+export const BACKUP_KEYS = ['profile', 'words', 'chat', 'topics', 'lessons', 'activity', 'seeded', 'mistakes', 'textSize', 'history', 'practice'] as const
 const LEVELS = ['A1', 'A2', 'B1', 'B2']
 // Корейский хранится под теми же ключами с «:ko»; в копию попадают оба языка и выбранный язык.
 const ALL_KEYS: string[] = [...BACKUP_KEYS, ...BACKUP_KEYS.map((k) => keyFor(k, 'ko')).filter((k) => k.endsWith(':ko')), 'target']
@@ -50,7 +50,7 @@ function valid(data: Record<string, unknown>): boolean {
     }
   }
   for (const k of ['chat', 'topics'] as const) if (k in data && !Array.isArray(data[k])) return false
-  for (const k of ['lessons', 'activity'] as const) {
+  for (const k of ['lessons', 'activity', 'practice', 'practice:ko'] as const) {
     if (k in data && (typeof data[k] !== 'object' || data[k] === null || Array.isArray(data[k]))) return false
   }
   return true

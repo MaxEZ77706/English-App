@@ -792,7 +792,7 @@ export default function Voice({
         />
       )}
 
-      {lesson?.book?.part === 'lesson' && <BookRules grammar={lesson.book.grammar} onAsk={running ? undefined : onAsk} />}
+      {lesson?.book?.part === 'lesson' && <BookRules grammar={lesson.book.grammar} onAsk={running ? undefined : onAsk} practice={!running} />}
 
       <div className="chat-list call-list" aria-live="polite">
         {visible.length === 0 && !running && (
