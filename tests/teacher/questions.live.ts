@@ -1,5 +1,5 @@
 // Живая проверка учительницы: `npm run test:teacher`. Ходит в настоящий ИИ, поэтому не входит в обычные тесты.
-// TEACHER_URL — адрес сайта; TEACHER_COOKIE — cookie доступа к тестовой ссылке; ONLY — часть id вопроса.
+// TEACHER_URL — адрес сайта; TEACHER_COOKIE — cookie доступа к тестовой ссылке; ONLY — выражение для id вопроса; REPEAT — сколько раз повторить.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { afterAll, expect, test } from 'vitest'
 import { LESSONS } from '../../src/data/lessons'
@@ -8,7 +8,8 @@ import { chatStart, cleanReply, lessonPlan, parseReply } from '../../src/lib/pro
 import { CASES, type Case } from './questions'
 
 const URL_ = process.env.TEACHER_URL ?? 'https://english-app-self.vercel.app'
-const only = process.env.ONLY
+const only = process.env.ONLY ? new RegExp(process.env.ONLY) : null
+const repeat = Number(process.env.REPEAT) || 1
 const report: string[] = []
 
 type Msg = { role: 'user' | 'assistant'; content: string }
@@ -36,14 +37,25 @@ afterAll(() => {
   writeFileSync('node_modules/.tmp/teacher-report.md', report.join('\n'))
 })
 
-for (const c of CASES.filter((x) => !only || x.id.includes(only))) {
+// Приветствие учительницы одно на урок: так проверка быстрее и дешевле.
+const greetings = new Map<string, Promise<string>>()
+function greet(c: Case, messages: Msg[]): Promise<string> {
+  const key = `${c.where}|${c.lang}|${c.lesson}`
+  if (!greetings.has(key)) greetings.set(key, send(c, [...messages]))
+  return greetings.get(key)!
+}
+
+const cases = CASES.filter((x) => !only || only.test(x.id)).flatMap((c) =>
+  Array.from({ length: repeat }, (_, i) => (i ? { ...c, id: `${c.id}#${i + 1}` } : c)),
+)
+for (const c of cases) {
   test.concurrent(`${c.kind}: ${c.id}`, { timeout: 90_000, retry: 0 }, async () => {
     const messages = opening(c)
     const log = [`\n## ${c.id} (${c.kind}, урок ${c.lesson})`]
     const replies: string[] = []
     const problems: string[] = []
     // Первую реплику (приветствие) тоже говорит настоящая учительница: вопрос звучит посреди урока.
-    messages.push({ role: 'assistant', content: await send(c, messages) })
+    messages.push({ role: 'assistant', content: await greet(c, messages) })
     for (const q of c.ask) {
       messages.push({ role: 'user', content: q })
       const raw = await send(c, messages)
