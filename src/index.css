@@ -137,7 +137,7 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .en { color: var(--en); font-weight: 600; }
 
 /* Chat */
-.chat { display: flex; flex-direction: column; height: calc(100svh - 76px - env(safe-area-inset-bottom)); }
+.chat { display: flex; flex-direction: column; height: calc(100svh / var(--zoom, 1) - 76px - env(safe-area-inset-bottom)); }
 .chat-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
 .chat-face { flex: none; width: 52px; height: 52px; overflow: hidden; border-radius: 50%; background: var(--face-bg); border: 2px solid var(--accent); }
 .chat-who { flex: 1; display: flex; flex-direction: column; min-width: 0; }
@@ -481,3 +481,43 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .practice-option { display: flex; flex-direction: column; align-items: center; gap: 0; }
 .practice-option:disabled { background: var(--surface); border-color: var(--line); color: var(--text); }
 .practice-why { margin-top: 12px; font-size: 18px; line-height: 1.5; }
+
+/* Во время урока главное — текст разговора: лицо меньше, статус рядом, доска и правила не вытесняют его. */
+.call > * { flex-shrink: 0; }
+.call > .call-list { flex: 1 1 0; min-height: 0; }
+.call.on .call-top { min-height: 44px; padding-top: 4px; padding-bottom: 0; }
+.call.on .call-stage { flex-direction: row; justify-content: center; gap: 12px; padding: 4px 20px; }
+.call.on .orb { --size: 72px; }
+.call.on .call-status { margin-top: 0; }
+.board.compact { padding: 8px 10px; }
+.board.compact .board-head { align-items: center; justify-content: flex-start; gap: 8px; min-height: 32px; margin-bottom: 4px; }
+.board-all { min-height: 36px; margin-left: auto; padding: 0 4px; font: inherit; font-weight: 600; color: var(--accent); background: none; border: 0; cursor: pointer; }
+.board.compact .board-list { max-height: calc(30svh / var(--zoom, 1)); overflow-y: auto; }
+.call.on .rules { margin: 0 12px 4px; max-height: calc(40svh / var(--zoom, 1)); overflow-y: auto; border-radius: 14px; }
+.call.on .rules summary { min-height: 44px; padding: 4px 14px; font-size: 17px; }
+.call-list > .board, .call-list > .rules { flex-shrink: 0; margin: 0; }
+.call.on .call-topic { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.board.compact .board-head > *, .rules summary > * { white-space: nowrap; }
+/* Крупный текст или невысокий экран: на время урока оставляем только нужное, иначе тексту разговора не хватит места. */
+:root[data-large] .call.on .call-topic-label { display: none; }
+:root[data-large] .call.on .orb { --size: 56px; }
+:root[data-large] .call.on .rules { display: none; }
+:root[data-large] .call.on .ctl { height: 68px; }
+:root[data-large] .call.on .ctl svg { width: 22px; height: 22px; }
+:root[data-large] .call-controls { gap: 8px; padding: 6px 12px 8px; }
+:root[data-large] .call .ctl.side { width: 84px; font-size: 14px; }
+:root[data-large] .call .ctl.main { min-width: 0; font-size: 17px; }
+:root[data-large] .board.compact .board-head { font-size: 15px; }
+@media (max-height: 680px) {
+  .call.on .call-topic-label { display: none; }
+  .call.on .orb { --size: 56px; }
+  .call.on .rules { display: none; }
+  .call.on .ctl { height: 68px; }
+  .call.on .ctl svg { width: 22px; height: 22px; }
+}
+/* После урока (в списке уже есть реплики) и при крупном тексте лицо тоже маленькое: место нужно итогам и доске. */
+.call.off:has(.line) .call-stage, :root[data-large] .call.off .call-stage { flex-direction: row; justify-content: center; gap: 12px; padding: 4px 20px; }
+.call.off:has(.line) .orb, :root[data-large] .call.off .orb { --size: 72px; }
+.call.off:has(.line) .call-status, :root[data-large] .call.off .call-status { margin-top: 0; }
+:root[data-large] .call .call-topic-label { display: none; }
+:root[data-large] .call .call-new { white-space: nowrap; }

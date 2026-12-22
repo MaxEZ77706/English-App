@@ -22,3 +22,14 @@ export function heardWords(words: TopicWord[], texts: string[]): Set<string> {
   for (const w of words) if (texts.some((t) => saysWord(t, w.word))) heard.add(w.word.toLowerCase())
   return heard
 }
+
+// Последние прозвучавшие слова, самые свежие первыми (ключи в нижнем регистре).
+export function recentWords(words: TopicWord[], texts: string[], n: number): string[] {
+  const out: string[] = []
+  for (let i = texts.length - 1; i >= 0 && out.length < n; i--)
+    for (const w of words) {
+      const key = w.word.toLowerCase()
+      if (out.length < n && !out.includes(key) && saysWord(texts[i], w.word)) out.push(key)
+    }
+  return out
+}

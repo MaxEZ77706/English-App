@@ -19,6 +19,9 @@ export function loadTextSize(): TextSize {
 export function applyTextSize(size: TextSize): void {
   const zoom = TEXT_SIZES.find((s) => s.value === size)?.zoom ?? 1
   document.documentElement.style.setProperty('zoom', zoom === 1 ? '' : String(zoom))
+  // Высота экрана в стилях тоже увеличивается вместе с zoom: экраны делят её на это число.
+  document.documentElement.style.setProperty('--zoom', String(zoom))
+  document.documentElement.toggleAttribute('data-large', zoom > 1)
 }
 
 export function saveTextSize(size: TextSize): void {

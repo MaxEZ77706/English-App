@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import Board, { RECENT } from '../components/Board'
+import { recentWords } from '../lib/board'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -320,10 +322,10 @@ test('topic lesson writes each word on the board when Anna says it, saves them u
   expect(shown[0].textContent).toContain('🍞')
   expect(shown[0].textContent).toContain('bread')
   expect(shown[0].classList.contains('now')).toBe(true)
-  expect(board.querySelectorAll('.board-slot')).toHaveLength(1)
+  expect(board.querySelectorAll('.board-slot')).toHaveLength(0) // пустые места не занимают экран: ниже идёт текст разговора
   expect(board.textContent).not.toContain('чек')
   expect(board.querySelector('.board-say')).toBeNull() // во время урока кнопок «послушать» нет: их услышал бы микрофон
-  expect(board.classList.contains('compact')).toBe(true) // во время урока — плитки в два столбца, чтобы 8 слов не заняли весь экран
+  expect(board.classList.contains('compact')).toBe(true) // во время урока доска короткая
 
   f.finishSpeech()
   click(el, 'Закончить')
@@ -881,4 +883,18 @@ test('an alphabet lesson shows the letters but does not put them into the dictio
   expect(el.querySelector('.board')!.textContent).toContain('ㅏ')
   expect(el.querySelector('details.rules')).toBeNull()
   expect(localStorage.getItem('words')).toBeNull()
+})
+
+test('during a lesson with many words the board shows only the last two, and all of them on request', async () => {
+  const words = ['bread', 'receipt', 'milk', 'price', 'cashier'].map((word) => ({ word, translation: `ru-${word}` }))
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  act(() => createRoot(el).render(<Board words={words} heard={new Set(['bread', 'receipt', 'milk', 'price'])} current={new Set(['price'])} recent={recentWords(words, ['bread, milk', 'receipt', 'What price?'], RECENT)} done={false} />))
+  const shown = () => [...el.querySelectorAll('.board-en')].map((x) => x.textContent)
+  expect(shown()).toEqual(['price', 'receipt'])
+  expect(el.textContent).toContain('4 из 5')
+  click(el, 'Все слова')
+  expect(shown()).toEqual(['bread', 'receipt', 'milk', 'price'])
+  click(el, 'Свернуть')
+  expect(shown()).toHaveLength(2)
 })

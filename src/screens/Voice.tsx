@@ -19,8 +19,8 @@ import { markEnglish } from '../lib/teacher/lang'
 import Face from '../components/Face'
 import Said from '../components/Said'
 import BookRules from '../components/BookRules'
-import Board from '../components/Board'
-import { heardWords } from '../lib/board'
+import Board, { RECENT } from '../components/Board'
+import { heardWords, recentWords } from '../lib/board'
 import { spokenUpTo } from '../lib/karaoke'
 import { readAloud } from '../lib/readAloud'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
@@ -236,7 +236,8 @@ export default function Voice({
   const dropEmptyBot = () => setAll(itemsRef.current.filter((it) => it.role === 'user' || it.text.trim()))
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end' })
+    // До урока реплик нет: не прокручиваем, чтобы сверху были видны правила.
+    if (items.length || phase !== 'idle') endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [items, interim, phase])
 
   // Караоке: пока Анна говорит, сказанное в её последней реплике яркое, остальное приглушено.
@@ -741,6 +742,21 @@ export default function Voice({
   const current = heardWords(boardWords, botTexts.slice(-1))
   const lastBot = [...visible].reverse().find((it) => it.role === 'assistant')?.id
 
+  const board = boardWords.length > 0 && (
+    <Board
+      words={boardWords}
+      heard={heard}
+      current={current}
+      recent={recentWords(boardWords, botTexts, RECENT)}
+      // Буквы азбуки видны сразу: их проходят по порядку, как в книге.
+      done={(!running && visible.length > 0) || lesson?.book?.part === 'abc'}
+      onSay={running ? undefined : (w) => readAloud(w)}
+    />
+  )
+  const rules = lesson?.book?.part === 'lesson' && (
+    <BookRules grammar={lesson.book.grammar} onAsk={running ? undefined : onAsk} practice={!running} />
+  )
+
   if (showHistory && !running) return <History onClose={() => setShowHistory(false)} />
 
   return (
@@ -781,20 +797,13 @@ export default function Voice({
         </div>
       </div>
 
-      {boardWords.length > 0 && (
-        <Board
-          words={boardWords}
-          heard={heard}
-          current={current}
-          // Буквы азбуки видны сразу: их проходят по порядку, как в книге.
-          done={(!running && visible.length > 0) || lesson?.book?.part === 'abc'}
-          onSay={running ? undefined : (w) => readAloud(w)}
-        />
-      )}
-
-      {lesson?.book?.part === 'lesson' && <BookRules grammar={lesson.book.grammar} onAsk={running ? undefined : onAsk} practice={!running} />}
+      {/* Во время урока доска и правила стоят над текстом, без урока — прокручиваются вместе с ним. */}
+      {running && board}
+      {running && rules}
 
       <div className="chat-list call-list" aria-live="polite">
+        {!running && board}
+        {!running && rules}
         {visible.length === 0 && !running && (
           <div className="call-intro">
             <p>
