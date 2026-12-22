@@ -34,7 +34,7 @@ function opening(c: Case): Msg[] {
 
 afterAll(() => {
   mkdirSync('node_modules/.tmp', { recursive: true })
-  writeFileSync('node_modules/.tmp/teacher-report.md', report.join('\n'))
+  writeFileSync(process.env.REPORT ?? 'node_modules/.tmp/teacher-report.md', report.join('\n'))
 })
 
 // Приветствие учительницы одно на урок: так проверка быстрее и дешевле.

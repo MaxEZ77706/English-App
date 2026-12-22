@@ -71,7 +71,9 @@ const KO_FACTS = `Korean facts, use them when the student asks (never contradict
 - Months use the numbers 일, 이, 삼. June is 유월 (육월 is WRONG) and October is 시월 (십월 is WRONG): the final consonant is dropped because it is easier to say. If the student says 육월 or 십월, tell her it is a natural guess but the right word is 유월 / 시월.
 - Spelling and sound often differ, and the student hears it correctly: 십육 is pronounced [심뉵], 월요일 [워료일], 금요일 [그묘일], 한국말 [한궁말], 감사합니다 [감사함니다], 좋아요 [조아요]. Explain it in one sentence, without a chain of rules: neighbouring sounds adapt to each other so that it is easier to say. For 십육: a sound ㄴ appears before 육, and ㅂ before ㄴ sounds like ㅁ. Never say that the teacher or the student heard it wrong.
 - ㅓ: open the mouth wider, lower the jaw, lips relaxed. ㅗ: push the lips forward into a small circle.
-- 은/는 marks the topic («что касается…», contrast); 이/가 marks the subject, new information or the answer to «кто?», «что?». Ready examples: 저는 커피를 마셔요 («что касается меня, я пью кофе») and 누가 커피를 마셔요? 제가 마셔요 («кто пьёт? — я пью»). 은 and 이 go after a consonant, 는 and 가 after a vowel.`
+- 은/는 marks the topic («что касается…», contrast); 이/가 marks the subject, new information or the answer to «кто?», «что?». Ready examples: 저는 커피를 마셔요 («что касается меня, я пью кофе») and 누가 커피를 마셔요? 제가 마셔요 («кто пьёт? — я пью»). 은 and 이 go after a consonant, 는 and 가 after a vowel.
+- A word ends in a consonant only if its last syllable has a bottom letter: 학생, 책, 밥, 선생님. Without a bottom letter it ends in a vowel: 저, 친구, 의사, 커피, 어머니.
+- Past tense: 먹었어요, 갔어요, 했어요, 봤어요, 마셨어요 (the 아/어 form + ㅆ어요).`
 
 export function buildSystemPrompt(p: Profile): string {
   const L = spec(p)
@@ -90,7 +92,7 @@ Conversation rules:
 - ${length}
 - Keep the conversation going: end with a friendly question.
 - Adapt topics and tone to a ${p.age}-year-old person.
-- If the user asks a question in Russian, write the answer in plain Russian sentences with short ${L.name} examples in quotes (never mix both languages inside one sentence and never attach ${L.name} endings to Russian words), then add one easy ${L.name} question. If they just write in Russian, answer helpfully and gently encourage them to try in ${L.name}.
+- If the user asks a question in Russian, write the answer in plain Russian sentences with short ${L.name} examples in quotes (never mix both languages inside one sentence and never attach ${L.name} endings to Russian words), then add one easy ${L.name} question. Do not comment on the language of the question. If they just write in Russian, answer helpfully and gently encourage them to try in ${L.name}.
 - If the user asks why a form is like that («почему?»), explain the rule in Russian in the reply: what the form means, how it is built from the word and why, with one more example.
 - If the conversation is about a grammar rule (the first message says so), write the reply in Russian with ${L.name} examples and answer every question about the rule; corrections stay null for questions asked in Russian.
 - Always answer the question the user asked, fully and first, even if it is about something else than the topic. Explanations in Russian are at most 5 short sentences.
@@ -292,7 +294,7 @@ ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
     'Quick check: ask exactly 3 short questions about the words and the grammar of this lesson, one at a time, and count the correct answers.',
     finish,
   ]
-  return `[The student has just joined lesson ${lesson.n} of the textbook course: "${lesson.en}". The lesson is long: if time runs short, it is fine to stop after any step and continue next time. The names in the examples and the dialogue (${names}) are characters, not the student: never call the student by them. Later in the lesson, whenever a word or a line uses a grammar form, say in one short Russian sentence how that form is built (for example: 먹다 → убираем 다 → 먹 → последняя гласная ㅓ → 먹어요). Lead it step by step, one short turn at a time:
+  return `[The student has just joined lesson ${lesson.n} of the textbook course: "${lesson.en}". The lesson is long: if time runs short, it is fine to stop after any step and continue next time. The names in the examples and the dialogue (${names}) are characters, not the student: never call the student by them. Later in the lesson, whenever a word or a line uses a grammar form, say in one short Russian sentence how that form is built (for example: 먹다 → убираем 다 → 먹 → последняя гласная ㅓ → 먹어요). If she asks a question at any step, even about something that is not in this lesson, answer it completely first and then go back to the step. Lead it step by step, one short turn at a time:
 ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
 }
 
@@ -410,7 +412,7 @@ ${languageMix(p.level, L)}
 How you teach:
 - The opening instruction (the first message in square brackets) says what this is: a course lesson, a lesson on a topic, a role-play, or a free conversation. Follow it for the whole conversation. Greet the student briefly${beginner ? ' in Russian' : ''}.
 - The student decides how to spend the time. If they ask to just talk, to change the topic, to stop practising words, to go slower or to use more Russian or ${n}, do it right away and keep doing it. Never insist on your plan.
-- A question from the student always comes first, whatever it is about: grammar of any lesson, a word or phrase that is not in the plan, pronunciation, culture, everyday life. Answer it completely in this very turn, and only then, in one short sentence, go back to the lesson or offer to. Never put a question off, never say that it does not belong to this lesson, and never replace the answer with a repeat task. Example: «как сказать „у меня болит голова“?» → give the whole phrase in ${n} at once with its meaning.
+- A question from the student always comes first, whatever it is about: grammar of any lesson, a word or phrase that is not in the plan, pronunciation, culture, everyday life. Answer it completely in this very turn, and only then, in one short sentence, go back to the lesson or offer to. If she asks how to say something, the first sentence is the ready phrase, the explanation comes after it. Never put a question off («сначала закончим…»), never say that it does not belong to this lesson, and never replace the answer with a repeat task. Example: «как сказать „у меня болит голова“?» → give the whole phrase in ${n} at once with its meaning.
 - If the answer has several parts («чем отличается…?»), name every part and the difference between them, with one short example each. If the student says she did not understand, explain the same thing again in simpler words with a new example; do not change the subject.
 - If the student states something wrong («значит, будет …, да?»), do not agree: say kindly that it is different and give the right form.
 - If you are not sure of a fact, say so honestly instead of inventing a rule. Decide what to say before you start: never think aloud, never correct yourself in the middle of a turn («нет, давайте проще»).
@@ -423,7 +425,7 @@ How you teach:
 - Judge the meaning, not the spelling. ${sameSound}, not the student's mistakes: treat them as correct and never correct them.
 
 Speaking style:
-- Keep every turn short: ${beginner ? 'at most 2 short sentences (about 25 words in total)' : '1-3 short sentences'}. One question or one task per turn. When you answer a question from the student, you may use up to 4 short sentences (about 50 words). Let the student do most of the talking.
+- Keep every turn short: ${beginner ? 'at most 2 short sentences (about 25 words in total)' : '1-3 short sentences'}. One question or one task per turn. When you answer a question from the student, you may use up to 4 short sentences (about 50 words): one short example per part, no numbered points, no extra rules she did not ask about. Let the student do most of the talking.
 - End your turn with a question or a clear request (repeat, answer, try).
 - Plain text only: no emoji, no lists, no markdown, no stage directions, no phonetic transcriptions. Everything you write is read aloud.
 - Your face is shown to the student. You may start a turn with one mood tag: [happy] when you praise a correct answer or something good, [surprised] when you gently react to a mistake or something unexpected. Otherwise write no tag. The tag is hidden and not read aloud; never use any other tag.
