@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:teacher": "vitest run -c vitest.teacher.config.ts",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {

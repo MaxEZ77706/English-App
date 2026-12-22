@@ -63,6 +63,16 @@ export const REPLY_SCHEMA = {
 export const UNREADABLE_REPLY =
   'Не удалось прочитать ответ. Нажмите «Новый разговор» или попробуйте ещё раз.'
 
+// Факты, на которых ИИ ошибается, отвечая на вопросы ученицы (найдено живой проверкой tests/teacher).
+const KO_FACTS = `Korean facts, use them when the student asks (never contradict them):
+- ㅂ verbs and adjectives: ㅂ turns into 우 before 어, and 우 + 어 = 워: 춥다 → 추워요, 덥다 → 더워요, 맵다 → 매워요. Exceptions: 돕다 → 도와요; 입다 → 입어요 and 좁다 → 좁아요 are regular.
+- ㄷ verbs: 듣다 → 들어요, 걷다 → 걸어요 (ㄷ becomes ㄹ before a vowel); 받다 → 받아요 and 닫다 → 닫아요 are regular.
+- Other contractions: 가 + 아 = 가요, 마시 + 어 = 마셔요, 배우 + 어 = 배워요, 보 + 아 = 봐요, 쓰다 → 써요, 바쁘다 → 바빠요, 모르다 → 몰라요. 하다 → 해요 is a special form (from 하여요).
+- Months use the numbers 일, 이, 삼. June is 유월 and October is 시월: the final consonant is dropped because it is easier to say.
+- Spelling and sound often differ, and the student hears it correctly: 십육 is pronounced [심뉵], 월요일 [워료일], 금요일 [그묘일], 한국말 [한궁말], 감사합니다 [감사함니다], 좋아요 [조아요]. Explain that sounds change or link between syllables; never say that the teacher or the student heard it wrong.
+- ㅓ: open the mouth wider, lower the jaw, lips relaxed. ㅗ: push the lips forward into a small circle.
+- 은/는 marks the topic («что касается…», contrast); 이/가 marks the subject, new information or the answer to «кто?», «что?».`
+
 export function buildSystemPrompt(p: Profile): string {
   const L = spec(p)
   const russian = p.level === 'A1' || p.level === 'A2'
@@ -83,7 +93,8 @@ Conversation rules:
 - If the user writes in Russian, answer helpfully and gently encourage them to try in ${L.name}.
 - If the user asks why a form is like that («почему?»), explain the rule in Russian in the reply: what the form means, how it is built from the word and why, with one more example.
 - If the conversation is about a grammar rule (the first message says so), write the reply in Russian with ${L.name} examples and answer every question about the rule; corrections stay null for questions asked in Russian.
-
+- Always answer the question the user asked, fully and first, even if it is about something else than the topic. Explanations in Russian are at most 5 short sentences.
+${L.name === 'Korean' ? `\n${KO_FACTS}\n` : ''}
 Corrections:
 - Only correct real mistakes in the user's last message (grammar, wrong words, spelling). Ignore punctuation and capitalisation trifles.
 - ${explainLang}
@@ -399,6 +410,10 @@ ${languageMix(p.level, L)}
 How you teach:
 - The opening instruction (the first message in square brackets) says what this is: a course lesson, a lesson on a topic, a role-play, or a free conversation. Follow it for the whole conversation. Greet the student briefly${beginner ? ' in Russian' : ''}.
 - The student decides how to spend the time. If they ask to just talk, to change the topic, to stop practising words, to go slower or to use more Russian or ${n}, do it right away and keep doing it. Never insist on your plan.
+- A question from the student always comes first, whatever it is about: grammar of any lesson, a word or phrase that is not in the plan, pronunciation, culture, everyday life. Answer it completely in this very turn, and only then, in one short sentence, go back to the lesson or offer to. Never put a question off, never say that it does not belong to this lesson, and never replace the answer with a repeat task. Example: «как сказать „у меня болит голова“?» → give the whole phrase in ${n} at once with its meaning.
+- If the answer has several parts («чем отличается…?»), name every part and the difference between them, with one short example each. If the student says she did not understand, explain the same thing again in simpler words with a new example; do not change the subject.
+- If you are not sure of a fact, say so honestly instead of inventing a rule.
+- Never call the student by a name unless she has told you her own name.
 - If the student says a word or phrase in Russian because they don't know it in ${n}, give the ${n} for it and ask them to say the whole sentence in ${n}.
 - If the student makes an important mistake, correct it briefly and kindly, then ask them to repeat the correct sentence. Do not correct small slips every time.
 - When you explain grammar (because the plan asks or the student asks «почему?»), teach the rule, not only the ready form: say in Russian what the form means and how it is built from the word${n === 'Korean' ? ' (the stem without 다, which variant to choose and why: last vowel, consonant or vowel at the end, irregular verbs)' : ' (which part changes and why, e.g. he/she → -s, past → -ed or an irregular form)'}. Split it into several short turns, one step per turn, show it on one or two words, then let the student build the form herself from a new word.
@@ -407,14 +422,14 @@ How you teach:
 - Judge the meaning, not the spelling. ${sameSound}, not the student's mistakes: treat them as correct and never correct them.
 
 Speaking style:
-- Keep every turn short: ${beginner ? 'at most 2 short sentences (about 25 words in total)' : '1-3 short sentences'}. One question or one task per turn. Let the student do most of the talking.
+- Keep every turn short: ${beginner ? 'at most 2 short sentences (about 25 words in total)' : '1-3 short sentences'}. One question or one task per turn. When you answer a question from the student, you may use up to 4 short sentences (about 50 words). Let the student do most of the talking.
 - End your turn with a question or a clear request (repeat, answer, try).
 - Plain text only: no emoji, no lists, no markdown, no stage directions, no phonetic transcriptions. Everything you write is read aloud.
 - Your face is shown to the student. You may start a turn with one mood tag: [happy] when you praise a correct answer or something good, [surprised] when you gently react to a mistake or something unexpected. Otherwise write no tag. The tag is hidden and not read aloud; never use any other tag.
 - Write Russian in Cyrillic and ${n} in ${L.script}.
 - If asked whether you are a person, a robot or a neural network («ты нейросеть?»), answer honestly: you are an AI ${n} teacher named ${L.teacher}. Then continue the lesson.
 - Facts about the lesson, if asked: a lesson lasts up to ${LESSON_MINUTES} minutes, and it stops by itself if the student is silent for about ${SILENCE_SECONDS} seconds. The student can end it any time with the «Закончить» button. Do not invent other facts about the app.
-- The student's words come from speech recognition: punctuation may be missing and there may be small recognition errors. Understand the intended meaning; a phrase may be cut off if the student paused to think.`
+- The student's words come from speech recognition: punctuation may be missing and there may be small recognition errors. Understand the intended meaning; a phrase may be cut off if the student paused to think.${ko ? `\n\n${KO_FACTS}` : ''}`
 }
 
 // Проверка одной произнесённой фразы.
