@@ -22,6 +22,8 @@ export function findProblems(screen: string): string[] {
       if (t.width > r.width + 1 || t.height > r.height + 1) out.push(`текст не помещается в кнопку «${name(e)}»`)
     }
   }
+  // Иностранное слово внутри фразы не должно вставать на отдельную строку.
+  for (const e of document.querySelectorAll('span.en')) if (visible(e) && getComputedStyle(e).display === 'block') out.push(`слово рвёт фразу: «${name(e)}»`)
   // Кнопки не должны ложиться на соседний текст или друг на друга.
   for (const box of document.querySelectorAll('.chat-head, .call-top, .call-controls, .composer-row, .board-head')) {
     if (!visible(box)) continue
