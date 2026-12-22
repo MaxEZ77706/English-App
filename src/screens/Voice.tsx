@@ -237,7 +237,14 @@ export default function Voice({
 
   useEffect(() => {
     // До урока реплик нет: не прокручиваем, чтобы сверху были видны правила.
-    if (items.length || phase !== 'idle') endRef.current?.scrollIntoView?.({ block: 'end' })
+    if (!items.length && phase === 'idle') return
+    // Длинную реплику (крупный текст, невысокий экран) показываем с начала, а не с последней кнопки под ней.
+    const list = endRef.current?.parentElement
+    const last = runningRef.current ? list?.querySelector<HTMLElement>('.line.teacher.last:nth-last-child(-n + 2)') : null
+    const tall = !!list && !!last && last.offsetHeight > list.clientHeight - 24
+    // Двигаем только сам список: scrollIntoView сдвинул бы и всю страницу.
+    if (tall) list.scrollTop = last.offsetTop - (last.offsetParent === list ? 0 : list.offsetTop) - 8
+    else endRef.current?.scrollIntoView?.({ block: 'end' })
   }, [items, interim, phase])
 
   // Караоке: пока Анна говорит, сказанное в её последней реплике яркое, остальное приглушено.

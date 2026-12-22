@@ -521,3 +521,59 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .call.off:has(.line) .call-status, :root[data-large] .call.off .call-status { margin-top: 0; }
 :root[data-large] .call .call-topic-label { display: none; }
 :root[data-large] .call .call-new { white-space: nowrap; }
+/* Крупный текст на узком телефоне: всё должно помещаться по ширине. */
+.tab { min-width: 0; }
+:root[data-large] .tab { font-size: 12px; }
+:root[data-large] .tab[aria-current='page'] { font-weight: 600; letter-spacing: -0.3px; }
+:root[data-large] .tab-icon { width: 48px; }
+:root[data-large] .call.off .call-top { flex-wrap: wrap; row-gap: 0; }
+:root[data-large] .call.off .call-topic { min-width: 0; font-size: 20px; line-height: 26px; }
+:root[data-large] .call.off:has(.line) .call-stage { display: none; }
+:root[data-large] .board:not(.compact) .board-word { display: grid; grid-template-columns: 44px minmax(0, 1fr) 48px; gap: 0 8px; }
+:root[data-large] .board:not(.compact) .board-word > * { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+:root[data-large] .board:not(.compact) .board-word > :first-child { grid-column: 1; grid-row: 1 / span 3; justify-self: center; }
+:root[data-large] .board:not(.compact) .board-word > .board-say { grid-column: 3; grid-row: 1 / span 3; }
+
+/* Чат крупным текстом: имя и кнопка в одну строку, поле ввода ниже, чтобы была видна переписка. */
+:root[data-large] .chat-head { padding: 8px 16px; }
+:root[data-large] .chat-face { display: none; }
+:root[data-large] .chat-who > :not(:first-child) { display: none; }
+:root[data-large] .chat-head > button { flex: none; white-space: nowrap; padding: 8px 12px; font-size: 16px; }
+:root[data-large] .composer { padding: 8px 12px; }
+:root[data-large] .composer textarea { min-height: 48px; padding: 9px 16px; font-size: 17px; }
+/* Доска во время урока: перевод стоит под словом, даже когда есть строка «как читать». */
+.board.compact .board-word > :first-child { grid-row: 1 / span 3; }
+.board.compact .board-word > :not(:first-child) { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+:root[data-large] .call.on .ctl.side { width: 76px; font-size: 13px; }
+:root[data-large] .call.on .ctl.main { font-size: 16px; }
+:root[data-large] .board.compact .board-head { gap: 6px; font-size: 14px; }
+:root[data-large] .board.compact .board-word { grid-template-columns: minmax(0, 1fr); padding: 4px 8px; }
+:root[data-large] .board.compact .board-word > :first-child { display: none; }
+:root[data-large] .board.compact .board-word > :not(:first-child) { grid-column: 1; }
+:root[data-large] .board.compact .board-ru { font-size: 15px; overflow-wrap: break-word; hyphens: auto; }
+/* Крупно: на доске одно последнее слово в строку, остальные — по кнопке «Все слова». */
+:root[data-large] .board.compact:has(.board-all[aria-expanded='false']) .board-list { display: block; }
+:root[data-large] .board.compact:has(.board-all[aria-expanded='false']) .board-word { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-height: 40px; }
+:root[data-large] .board.compact:has(.board-all[aria-expanded='false']) .board-word:nth-child(n + 2) { display: none; }
+:root[data-large] .board.compact:has(.board-all[aria-expanded='false']) .board-ru { flex: 0 1 auto; }
+:root[data-large] .call .slow-btn { min-height: 44px; margin-top: 6px; padding: 6px 12px; font-size: 15px; white-space: nowrap; }
+@media (max-height: 680px) {
+  .call.off .call-stage { flex-direction: row; justify-content: center; gap: 12px; padding: 4px 20px; }
+  .call.off .orb { --size: 72px; }
+  .call.off .call-status { margin-top: 0; }
+  /* Крупно и низко: тема урока и большое лицо уступают место тексту. */
+  :root[data-large] .call.on .call-top { display: none; }
+  :root[data-large] .call.on .orb { --size: 40px; }
+  :root[data-large] .call.on .call-stage { padding: 4px 20px 0; }
+  :root[data-large] .call.on .board.compact { margin-bottom: 0; padding: 4px 8px 6px; }
+  :root[data-large] .call.on .chat-list { padding-top: 8px; padding-bottom: 8px; }
+}
+/* Крупно: дни недели и слова словаря помещаются в строку, не наезжая и не разрываясь. */
+:root[data-large] .day-mark { width: 28px; height: 28px; }
+:root[data-large] .week .wd { font-size: 15px; }
+:root[data-large] .word-row { gap: 4px; padding: 12px 4px 12px 12px; }
+:root[data-large] .word-row .speak-round { width: 44px; height: 44px; }
+:root[data-large] .word-row .del { min-width: 36px; }
+:root[data-large] .word-row .word-en { font-size: 19px; line-height: 25px; }
+:root[data-large] .word-row .word-ru { font-size: 17px; }
+:root[data-large] .word-row .dots { display: none; }

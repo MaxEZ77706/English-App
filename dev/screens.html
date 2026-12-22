@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <title>Проверка экранов</title>
+    <style>
+      body { font: 15px system-ui; margin: 16px; }
+      #frames { display: flex; flex-wrap: wrap; gap: 16px; }
+      figure { margin: 0; } iframe { border: 1px solid #999; border-radius: 12px; display: block; }
+      .bad { color: #b00020; }
+    </style>
+  </head>
+  <body>
+    <h1>Проверка экранов</h1>
+    <pre id="out">Проверяю…</pre>
+    <div id="frames"></div>
+    <script type="module" src="./screens.ts"></script>
+  </body>
+</html>
