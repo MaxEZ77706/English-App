@@ -1,5 +1,6 @@
 import { buildCheckPrompt, buildSystemPrompt, buildVoicePrompt, buildWordsPrompt, parseWords, type TopicWord } from '../../src/lib/prompt.js'
 import type { Level, Profile } from '../../src/lib/types.js'
+import { trimHistory } from '../../src/lib/window.js'
 
 export type ChatMsg = { role: 'user' | 'assistant'; content: string }
 
@@ -17,11 +18,9 @@ export type Deps = BaseDeps & {
 export type Result = { status: number; json: unknown }
 
 const LEVELS: Level[] = ['A1', 'A2', 'B1', 'B2']
-const MAX_MESSAGES = 20
 // Реплики ассистента приходят как JSON (reply + correction + newWords), поэтому лимит выше.
 const MAX_USER_CHARS = 8000 // план урока по книге (слова, правила грамматики, диалог) длинный
 const MAX_ASSISTANT_CHARS = 4000
-const MAX_TOTAL_CHARS = 24000 // чтобы длинный план урока не выпадал из разговора
 const MAX_CHECK_CHARS = 500
 
 const bad: Result = { status: 400, json: { error: 'bad_request' } }
@@ -49,10 +48,8 @@ function parseBody(body: unknown): { profile: Profile; messages: ChatMsg[] } | n
   }
   const all = (messages as ChatMsg[]).map((m) => ({ role: m.role, content: m.content }))
   if (all[all.length - 1].role !== 'user') return null
-  let kept = all.slice(-MAX_MESSAGES)
-  // Бюджет символов: вместо отказа отбрасываем самые старые сообщения.
-  const total = (xs: ChatMsg[]) => xs.reduce((n, m) => n + m.content.length, 0)
-  while (kept.length > 1 && total(kept) > MAX_TOTAL_CHARS) kept = kept.slice(1)
+  // Слишком длинный разговор: вместо отказа отбрасываем старые реплики, план урока остаётся.
+  let kept: ChatMsg[] = trimHistory(all)
   // Диалог должен начинаться с реплики пользователя.
   while (kept.length > 0 && kept[0].role !== 'user') kept = kept.slice(1)
   return { profile, messages: kept }

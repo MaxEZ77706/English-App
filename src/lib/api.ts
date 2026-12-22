@@ -1,3 +1,4 @@
+import { trimHistory } from './window'
 import { isStockPhoto, parseReply, type ParsedReply, type TopicWord } from './prompt'
 import type { ChatMsg, Profile } from './types'
 
@@ -5,13 +6,13 @@ export type ChatError = 'limit' | 'network' | 'too_long' | 'server'
 
 export async function sendChat(profile: Profile, history: ChatMsg[]): Promise<ParsedReply> {
   // Реплики ассистента отправляем в том же JSON-формате, в котором модель отвечает.
-  const messages = history.slice(-20).map((m) => ({
+  const messages = trimHistory(history.map((m) => ({
     role: m.role,
     content:
       m.role === 'assistant'
         ? JSON.stringify({ reply: m.text, correction: m.correction ?? null, newWords: m.newWords ?? [] })
         : m.text,
-  }))
+  })))
   let res: Response
   try {
     res = await fetch('/api/chat', {

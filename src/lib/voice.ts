@@ -1,3 +1,4 @@
+import { trimHistory } from './window'
 import { parseCheck, type Correction } from './prompt'
 import type { ChatError } from './api'
 import type { Profile } from './types'
@@ -51,7 +52,7 @@ export async function talk(
   onText: (chunk: string) => void,
   signal?: AbortSignal,
 ): Promise<string> {
-  const messages = history.slice(-20).map((t) => ({ role: t.role, content: t.text }))
+  const messages = trimHistory(history.map((t) => ({ role: t.role, content: t.text })))
   const res = await post('/api/talk', { profile, messages }, signal)
   if (!res.body) {
     const all = await res.text()

@@ -12,9 +12,9 @@ function mockFetch(status: number, body: unknown = {}) {
 }
 afterEach(() => vi.unstubAllGlobals())
 
-test('success parses raw and sends code, profile and last 20 messages', async () => {
+test('success parses raw and sends code, profile and last 60 messages', async () => {
   const f = mockFetch(200, { raw: '{"reply":"Hello!","correction":null,"newWords":[]}' })
-  const many: ChatMsg[] = Array.from({ length: 25 }, (_, i) => ({
+  const many: ChatMsg[] = Array.from({ length: 65 }, (_, i) => ({
     role: i % 2 ? 'assistant' : 'user',
     text: `m${i}`,
     correction: { fixed: 'x', explanation: 'y' },
@@ -27,12 +27,12 @@ test('success parses raw and sends code, profile and last 20 messages', async ()
   expect(init.headers['x-access-code']).toBeUndefined()
   const body = JSON.parse(init.body)
   expect(body.profile).toEqual(profile)
-  expect(body.messages).toHaveLength(20)
-  expect(body.messages[0]).toEqual({
+  expect(body.messages).toHaveLength(59) // разговор начинается с реплики ученика
+  expect(body.messages[0]).toEqual({ role: 'user', content: 'm6' })
+  expect(body.messages[1]).toEqual({
     role: 'assistant',
-    content: JSON.stringify({ reply: 'm5', correction: { fixed: 'x', explanation: 'y' }, newWords: [] }),
+    content: JSON.stringify({ reply: 'm7', correction: { fixed: 'x', explanation: 'y' }, newWords: [] }),
   })
-  expect(body.messages[1]).toEqual({ role: 'user', content: 'm6' })
 })
 
 test('assistant turns are JSON with null correction and empty words by default', async () => {

@@ -45,17 +45,17 @@ describe('handle', () => {
     expect(r).toEqual({ status: 400, json: { error: 'bad_request' } })
   })
 
-  it('keeps last 20 messages, starting with a user message', async () => {
-    const messages = Array.from({ length: 30 }, (_, i) => ({
+  it('keeps last 60 messages, starting with a user message', async () => {
+    const messages = Array.from({ length: 80 }, (_, i) => ({
       role: i % 2 === 0 ? 'user' : 'assistant',
       content: `m${i}`,
     }))
-    messages.push({ role: 'user', content: 'last' }) // 31 msgs; last 20 start at index 11 (assistant)
+    messages.push({ role: 'user', content: 'last' }) // 81 msgs; last 60 start at index 21 (assistant)
     const d = deps()
     await handle({ body: { profile, messages } }, d)
     const msgs = (d.callModel as ReturnType<typeof vi.fn>).mock.calls[0][1]
     expect(msgs[0].role).toBe('user')
-    expect(msgs.length).toBeLessThanOrEqual(20)
+    expect(msgs.length).toBeLessThanOrEqual(60)
     expect(msgs.at(-1).content).toBe('last')
   })
 
