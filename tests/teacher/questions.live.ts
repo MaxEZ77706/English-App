@@ -56,6 +56,7 @@ for (const c of cases) {
     const problems: string[] = []
     // Первую реплику (приветствие) тоже говорит настоящая учительница: вопрос звучит посреди урока.
     messages.push({ role: 'assistant', content: await greet(c, messages) })
+    if (/Ольга|Нина|올가/.test(messages[1].content)) problems.push('в приветствии чужое имя')
     for (const q of c.ask) {
       messages.push({ role: 'user', content: q })
       const raw = await send(c, messages)

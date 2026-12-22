@@ -278,8 +278,9 @@ ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
   }
   // Переводы примеров и реплик не передаём: план должен уместиться в лимит сервера, перевести Сора может сама.
   const grammar = b.grammar.map((g) => `${g.form} — ${g.ru} Example: ${g.example}`).join('; ')
-  const dialogue = b.dialogue.map((d) => `${d.who}: ${d.ko}`).join(' / ')
-  const names = [...new Set(b.dialogue.map((d) => d.who))].join(', ')
+  // Вместо имён героев — буквы: увидев в плане «Ольга», Сора начинала так звать ученицу.
+  const who = [...new Set(b.dialogue.map((d) => d.who))]
+  const dialogue = b.dialogue.map((d) => `${String.fromCharCode(65 + who.indexOf(d.who))}: ${d.ko}`).join(' / ')
   const steps = [
     `Greet the student and say the goal of the lesson briefly in Russian: «${lesson.goal}». Say that this is lesson ${lesson.n} of the textbook and it starts on page ${b.page}, so she can open the book there.`,
     `Grammar first, right after the greeting, before the words: ${grammar}. Take one point at a time, each over several short turns. For each point teach the rule, not just the ready form: in simple Russian explain what it means and exactly how the form is built — which part of the word to take (the stem without 다), how to choose between the variants and why. Show it step by step on two or three words of this lesson, then give the student another word, ask her to build the form herself and check her answer. Never give only a ready form like 먹어요 without explaining how it is made.`,
@@ -294,7 +295,7 @@ ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
     'Quick check: ask exactly 3 short questions about the words and the grammar of this lesson, one at a time, and count the correct answers.',
     finish,
   ]
-  return `[The student has just joined lesson ${lesson.n} of the textbook course: "${lesson.en}". The lesson is long: if time runs short, it is fine to stop after any step and continue next time. The names in the examples and the dialogue (${names}) are characters, not the student: never call the student by them. Later in the lesson, whenever a word or a line uses a grammar form, say in one short Russian sentence how that form is built (for example: 먹다 → убираем 다 → 먹 → последняя гласная ㅓ → 먹어요). If she asks a question at any step, even about something that is not in this lesson, answer it completely first and then go back to the step. Lead it step by step, one short turn at a time:
+  return `[The student has just joined lesson ${lesson.n} of the textbook course: "${lesson.en}". The lesson is long: if time runs short, it is fine to stop after any step and continue next time. You do not know the student's name: names in the examples and the dialogue (올가, 민수, 지은 and others) are invented characters, never call the student by them. Later in the lesson, whenever a word or a line uses a grammar form, say in one short Russian sentence how that form is built (for example: 먹다 → убираем 다 → 먹 → последняя гласная ㅓ → 먹어요). If she asks a question at any step, even about something that is not in this lesson, answer it completely first and then go back to the step. Lead it step by step, one short turn at a time:
 ${steps.map((x, i) => `${i + 1}. ${x}`).join('\n')}]`
 }
 
