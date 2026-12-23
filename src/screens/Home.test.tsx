@@ -72,7 +72,7 @@ test('shows the next lesson, opens it, and explains locked lessons', () => {
   const onLesson = vi.fn()
   act(() => createRoot(el).render(<Home active onTalk={vi.fn()} onLesson={onLesson} />))
   expect(el.textContent).toContain('Пройдено 1 из 20')
-  const card = el.querySelector('.next-lesson')!
+  const card = el.querySelector('.hero')!
   expect(card.textContent).toContain('Урок 2')
   expect(card.textContent).toContain('Моя семья')
   act(() => (card.querySelector('button') as HTMLButtonElement).click())

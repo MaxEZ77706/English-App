@@ -3,6 +3,7 @@ import { target } from '../lib/target'
 import Reading from '../components/Reading'
 import { Picture } from '../components/Board'
 import Face from '../components/Face'
+import LessonPhoto from '../components/LessonPhoto'
 import Icon from '../components/Icon'
 import BookRules from '../components/BookRules'
 import { bookLessons, courseDialogues, courseLessons, courseScenes } from '../data/content'
@@ -113,7 +114,82 @@ export default function Home({
 
   return (
     <div className="home">
-      <h1 className="home-title">{greeting(now.getHours())}</h1>
+      <section className="hero" aria-label="Следующий урок">
+        {next && <LessonPhoto id={next.id} />}
+        <h1 className="home-title">{greeting(now.getHours())}</h1>
+        {next ? (
+          <div className="hero-text">
+            <span className="next-n">Урок {next.n}</span>
+            <span className="hero-title">{next.ru}</span>
+            <span className="next-goal">{next.goal}</span>
+            <button type="button" className="btn next-go" onClick={() => onLesson(next)}>
+              Начать урок
+            </button>
+          </div>
+        ) : (
+          <div className="hero-text">
+            <span className="hero-title">Все уроки пройдены</span>
+            <span className="next-goal">Можно повторить любой урок из списка.</span>
+          </div>
+        )}
+      </section>
+
+      <section className="lessons" aria-labelledby="lessons-h">
+        <div className="lessons-head">
+          <h2 id="lessons-h" className="home-h2">Уроки</h2>
+          <span className="lessons-count">
+            Пройдено {passedCount(progress)} из {courseLessons().length}
+          </span>
+        </div>
+        <button type="button" className="lessons-toggle" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Скрыть список' : 'Все уроки'}
+        </button>
+        {showAll && (
+          <div className="lesson-list">
+            {SECTIONS.map((sec, i) => (
+              <div key={sec}>
+                <h3 className="lesson-sec">
+                  {i + 1}. {sec}
+                </h3>
+                <ul>
+                  {courseLessons().filter((l) => l.section === sec).map((l) => {
+                    const r = progress[l.id]
+                    const open = isOpen(l, progress)
+                    return (
+                      <li key={l.id}>
+                        <button
+                          type="button"
+                          className={`lesson-row${r ? ' done' : ''}${open ? '' : ' locked'}`}
+                          onClick={() => openLesson(l)}
+                        >
+                          <span className="lesson-mark" aria-hidden="true">
+                            {r ? <Icon name="check" size={18} /> : open ? '▶' : '🔒'}
+                          </span>
+                          <span className="lesson-name">
+                            {l.n}. {l.ru}
+                          </span>
+                          {r && (
+                            <span className="lesson-stars" aria-label={`${r.stars} из 3 звёзд`}>
+                              {'★'.repeat(r.stars)}
+                              {'☆'.repeat(3 - r.stars)}
+                            </span>
+                          )}
+                          {!open && <span className="sr-only">закрыт</span>}
+                        </button>
+                        {locked === l.id && next && (
+                          <p className="lesson-locked" role="status">
+                            Сначала пройдите урок {next.n} «{next.ru}».
+                          </p>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="streak-card" aria-label="Ваши занятия">
         <div className="streak-head">
@@ -174,78 +250,6 @@ export default function Home({
         </section>
       )}
 
-      <section className="lessons" aria-labelledby="lessons-h">
-        <div className="lessons-head">
-          <h2 id="lessons-h" className="home-h2">Уроки</h2>
-          <span className="lessons-count">
-            Пройдено {passedCount(progress)} из {courseLessons().length}
-          </span>
-        </div>
-        {next ? (
-          <div className="next-lesson">
-            <span className="next-n">Урок {next.n}</span>
-            <span className="next-title">{next.ru}</span>
-            <span className="next-goal">{next.goal}</span>
-            <button type="button" className="btn next-go" onClick={() => onLesson(next)}>
-              Начать урок
-            </button>
-          </div>
-        ) : (
-          <div className="next-lesson">
-            <span className="next-title">Все уроки пройдены</span>
-            <span className="next-goal">Можно повторить любой урок из списка.</span>
-          </div>
-        )}
-        <button type="button" className="lessons-toggle" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-          {showAll ? 'Скрыть список' : 'Все уроки'}
-        </button>
-        {showAll && (
-          <div className="lesson-list">
-            {SECTIONS.map((sec, i) => (
-              <div key={sec}>
-                <h3 className="lesson-sec">
-                  {i + 1}. {sec}
-                </h3>
-                <ul>
-                  {courseLessons().filter((l) => l.section === sec).map((l) => {
-                    const r = progress[l.id]
-                    const open = isOpen(l, progress)
-                    return (
-                      <li key={l.id}>
-                        <button
-                          type="button"
-                          className={`lesson-row${r ? ' done' : ''}${open ? '' : ' locked'}`}
-                          onClick={() => openLesson(l)}
-                        >
-                          <span className="lesson-mark" aria-hidden="true">
-                            {r ? <Icon name="check" size={18} /> : open ? '▶' : '🔒'}
-                          </span>
-                          <span className="lesson-name">
-                            {l.n}. {l.ru}
-                          </span>
-                          {r && (
-                            <span className="lesson-stars" aria-label={`${r.stars} из 3 звёзд`}>
-                              {'★'.repeat(r.stars)}
-                              {'☆'.repeat(3 - r.stars)}
-                            </span>
-                          )}
-                          {!open && <span className="sr-only">закрыт</span>}
-                        </button>
-                        {locked === l.id && next && (
-                          <p className="lesson-locked" role="status">
-                            Сначала пройдите урок {next.n} «{next.ru}».
-                          </p>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
       {book.length > 0 && (
         <section className="lessons book" aria-labelledby="book-h">
           <div className="lessons-head">
@@ -259,6 +263,7 @@ export default function Home({
           </p>
           {nextBook ? (
             <div className="next-lesson">
+              <LessonPhoto id={nextBook.id} />
               <span className="next-n">
                 {lessonLabel(nextBook)} · стр. {nextBook.book?.page}
               </span>

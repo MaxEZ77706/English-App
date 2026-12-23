@@ -22,6 +22,7 @@ export function findProblems(screen: string): string[] {
       if (t.width > r.width + 1 || t.height > r.height + 1) out.push(`текст не помещается в кнопку «${name(e)}»`)
     }
   }
+  out.push(...badContrast())
   // Иностранное слово внутри фразы не должно вставать на отдельную строку.
   for (const e of document.querySelectorAll('span.en')) if (visible(e) && getComputedStyle(e).display === 'block') out.push(`слово рвёт фразу: «${name(e)}»`)
   // Кнопки не должны ложиться на соседний текст или друг на друга.
@@ -60,4 +61,27 @@ export function findProblems(screen: string): string[] {
     }
   }
   return [...new Set(out)]
+}
+
+// Текст, который почти сливается со сплошным фоном. Фотографию считаем тёмной: на ней лежит затемнение.
+function badContrast(): string[] {
+  const parse = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number)
+  const light = (c: number[]) => {
+    const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const out: string[] = []
+  for (const e of document.querySelectorAll('body *')) {
+    if (!visible(e) || e.closest('.sr-only, svg, :disabled, [aria-hidden]') || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) continue
+    let back: Element | null = e
+    let fill = [255, 255, 255]
+    for (; back; back = back.parentElement) {
+      const c = parse(getComputedStyle(back).backgroundColor)
+      if (c.length === 3 || c[3] > 0.9) { fill = c; break }
+    }
+    const [a, b] = [light(parse(getComputedStyle(e).color)), light(fill)].sort((x, y) => y - x)
+    const ratio = (a + 0.05) / (b + 0.05)
+    if (ratio < 4.5) out.push(`плохо видно (${ratio.toFixed(1)}): «${name(e)}»`)
+  }
+  return out
 }

@@ -529,10 +529,10 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 :root[data-large] .call.off .call-top { flex-wrap: wrap; row-gap: 0; }
 :root[data-large] .call.off .call-topic { min-width: 0; font-size: 20px; line-height: 26px; }
 :root[data-large] .call.off:has(.line) .call-stage { display: none; }
-:root[data-large] .board:not(.compact) .board-word { display: grid; grid-template-columns: 44px minmax(0, 1fr) 48px; gap: 0 8px; }
-:root[data-large] .board:not(.compact) .board-word > * { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
-:root[data-large] .board:not(.compact) .board-word > :first-child { grid-column: 1; grid-row: 1 / span 3; justify-self: center; }
-:root[data-large] .board:not(.compact) .board-word > .board-say { grid-column: 3; grid-row: 1 / span 3; }
+.board:not(.compact) .board-word { display: grid; grid-template-columns: 44px minmax(0, 1fr) 48px; gap: 0 8px; }
+.board:not(.compact) .board-word > * { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.board:not(.compact) .board-word > :first-child { grid-column: 1; grid-row: 1 / span 3; justify-self: center; }
+.board:not(.compact) .board-word > .board-say { grid-column: 3; grid-row: 1 / span 3; }
 
 /* Чат крупным текстом: имя и кнопка в одну строку, поле ввода ниже, чтобы была видна переписка. */
 :root[data-large] .chat-head { padding: 8px 16px; }
@@ -580,3 +580,131 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 /* Safari на iPhone рисует поле времени по-своему, шире экрана: возвращаем обычный вид. */
 input[type='time'] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; box-sizing: border-box; }
 input[type='time']::-webkit-date-and-time-value { text-align: left; }
+
+/* Вид: фотография урока, плакатный узкий шрифт в заголовках, белая страница без карточек. Новое слово отмечено маркером. */
+:root { --text: #000; --accent: #1746c7; --accent-soft: #e6ecfb; --en: #1746c7; --surface: #f3f3f3; --raised: #e2e2e2; --line: #cfcfcf; --marker: #ffe14d; --sun: #ffe14d; --sun-soft: #fff6c4; --night: #14233f; --face-bg: #dfe6f5; }
+.hero-title, .next-title, .home-h2, .call-topic, .screen h1, .chat-who h1 { font-family: 'Sofia Sans Condensed', 'Golos Text', system-ui, sans-serif; font-weight: 800; letter-spacing: -0.01em; }
+
+.home { gap: 0; padding-top: 0; }
+.hero { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: 24px; margin: 0 -20px; min-height: min(calc(100svh / var(--zoom, 1) - 150px), 640px); padding: calc(18px + env(safe-area-inset-top)) 20px 20px; color: #fff; background: var(--night); overflow: hidden; }
+.lesson-photo { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.hero::after, .call-head::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgb(0 0 0 / 62%), rgb(0 0 0 / 0%) 24%); }
+.home-title { font-size: 22px; line-height: 28px; font-weight: 600; }
+.hero-text { position: relative; display: flex; flex-direction: column; }
+/* Затемнение растёт вместе с текстом: крупный текст тоже лежит на тёмном. */
+.hero-text::before { content: ''; position: absolute; inset: -80px -20px -20px; z-index: -1; background: linear-gradient(transparent, rgb(0 0 0 / 72%) 80px, rgb(0 0 0 / 82%)); }
+.hero .next-n { font-size: 19px; color: #fff; }
+.hero-title { font-size: 54px; line-height: 0.98; margin: 2px 0 10px; overflow-wrap: break-word; }
+.hero .next-goal { font-size: 19px; color: #fff; }
+.hero .next-go { margin-top: 18px; color: #000; background: var(--marker); border-color: var(--marker); }
+.btn { border-radius: 12px; }
+
+.home > .lessons:not(.book) { gap: 0; padding: 14px 0 6px; }
+.home-h2 { font-size: 30px; line-height: 34px; }
+.home > .home-h2 { margin-top: 40px; margin-bottom: 10px; }
+.home-h3 { margin: 24px 0 10px; }
+.streak-card, .word-day { padding: 20px 0; background: none; border-radius: 0; border-top: 1px solid var(--line); }
+.streak-num { font-size: 22px; line-height: 28px; }
+.word-day { position: relative; }
+.word-day-word { font-size: 44px; line-height: 52px; }
+.next-lesson { position: relative; padding: 0; background: none; border: 0; border-radius: 0; }
+.next-lesson .lesson-photo { position: static; height: 190px; border-radius: 4px; margin-bottom: 12px; }
+.next-title { font-size: 38px; line-height: 1; }
+.lessons.book { margin-top: 28px; }
+.lessons.book .lessons-head { flex-direction: column; gap: 4px; }
+.lessons-count { white-space: nowrap; }
+.lessons-toggle { padding: 0; }
+.lesson-row { min-height: 58px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.lesson-row.locked { background: none; }
+.topics { gap: 0 20px; }
+.topic { min-height: 58px; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.topic.add { border-style: solid; border-width: 0 0 1px; }
+.talk-btn { padding: 0; background: none; }
+.tabbar { background: #fff; }
+.tab[aria-current='page'] .tab-icon { background: none; }
+
+.call-head { position: relative; isolation: isolate; color: #fff; background: var(--night); overflow: hidden; }
+.call-head::after { background: linear-gradient(rgb(0 0 0 / 74%), rgb(0 0 0 / 58%)); }
+.call-topic { font-size: 28px; line-height: 32px; }
+.call-topic-label, .call-topic.free, .topic-x { color: #fff; }
+.call.on .call-top { padding-top: 10px; }
+.call.on .call-stage { justify-content: flex-start; padding: 4px 20px 12px; }
+.call.on .orb { --size: 60px; }
+.orb-core { border-color: #fff; }
+.call.on .call-status { height: auto; padding: 0; background: none; font-size: 19px; }
+.call-dot { background: var(--marker); }
+.board, .board.compact { margin: 0; padding: 10px 20px 12px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.board-word, .board-word.now { background: none; border: 0; }
+.board.compact .board-word { padding: 2px 0; }
+.board.compact .board-word:has(.board-emoji:first-child) { grid-template-columns: minmax(0, 1fr); }
+.board.compact .board-word > .board-emoji { display: none; }
+.board.compact .board-word:has(.board-emoji:first-child) > :not(:first-child) { grid-column: 1; }
+.board.compact .board-en { justify-self: start; font-size: 26px; line-height: 32px; color: #000; }
+.board-word.now .board-en { background: linear-gradient(transparent 45%, var(--marker) 45% 92%, transparent 92%); }
+.rules, .call.on .rules { margin: 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.rules summary, .call.on .rules summary { padding-left: 20px; padding-right: 20px; }
+.line.teacher { max-width: 100%; padding: 0; background: none; border-radius: 0; font-size: 22px; line-height: 31px; }
+.line.teacher:not(.last) { opacity: 1; color: var(--muted); }
+.line.me .said { padding: 0; background: none; border-radius: 0; color: var(--accent); font-size: 21px; line-height: 29px; text-align: right; }
+.line .slow-btn { padding-left: 0; background: none; }
+.call-list { gap: 20px; padding-top: 16px; }
+.ctl.side { background: none; border-color: transparent; }
+.ctl.main { border-radius: 12px; }
+
+/* Словарь, чат, профиль: списки разделены линией, без серых подложек. */
+.screen h2, .lesson-summary h2 { font-family: 'Sofia Sans Condensed', 'Golos Text', system-ui, sans-serif; font-weight: 800; font-size: 28px; line-height: 32px; }
+.screen h1 { font-size: 42px; line-height: 44px; }
+input[type='text'], input[type='number'], input[type='password'], input[type='time'], .composer textarea { border-color: #767676; border-radius: 12px; }
+.radio { padding: 8px 0; margin: 0; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.radio:has(input:checked) { background: none; border-color: var(--line); font-weight: 700; }
+.btn.secondary { background: #fff; border-color: #767676; }
+.dict-sections { gap: 22px; }
+.dict-sections button, .dict-sections button[aria-pressed='true'] { padding: 8px 0; color: var(--muted); background: none; border: 0; border-bottom: 4px solid transparent; border-radius: 0; }
+.dict-sections button[aria-pressed='true'] { color: #000; border-bottom-color: var(--marker); }
+.word-list { background: none; border-radius: 0; border-top: 1px solid var(--line); }
+.word-row, :root[data-large] .word-row { padding-left: 0; padding-right: 0; }
+.word-en { font-size: 25px; line-height: 32px; }
+.speak-round { background: none; }
+.add-form, .topic-form, .lesson-summary { padding: 16px 0; background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.flash { background: none; border-radius: 0; }
+.answers .btn { border-radius: 12px; }
+.chat-head { border-bottom: 0; }
+.chat-who h1 { font-size: 30px; line-height: 32px; }
+.chat-new, .call-new { background: none; border-color: transparent; }
+.chat-new { padding-right: 0; }
+.msg { max-width: 100%; }
+.msg.user { max-width: 88%; }
+.msg .bubble, .msg.user .bubble, .msg.bot .bubble { padding: 0; font-size: 21px; line-height: 30px; background: none; border-radius: 0; }
+.msg.user .bubble { color: var(--accent); text-align: right; }
+.msg .slow-btn { padding-left: 0; background: none; }
+.chat-list { gap: 22px; }
+.chip, .starter { background: #fff; border: 1px solid #767676; border-radius: 12px; }
+.icon-btn, .send-btn { border-radius: 12px; }
+.fix, .correction { padding: 2px 0 2px 14px; background: none; border: 0; border-left: 4px solid var(--ok); border-radius: 0; }
+.unsure { padding: 0; background: none; border: 0; }
+.rule { padding: 12px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+/* Шапка урока до и после разговора: лицо рядом со статусом, всё белым по фотографии. */
+.call-head .call-status, .call-head .call-status[data-phase] { padding: 0; background: none; color: #fff; }
+.call-head .call-new { padding-right: 8px; color: #fff; white-space: nowrap; }
+.call.off .call-top { align-items: flex-start; padding-top: 14px; }
+.call.off .call-topic { flex-wrap: wrap; min-width: 0; }
+.call.off:has(.line) .call-topic-label { display: none; }
+.call.off .call-stage { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 8px 20px 16px; }
+.call.off:has(.line) .call-stage { justify-content: flex-start; }
+.call.off .orb { --size: 84px; }
+.call.off .call-status { margin-top: 0; font-size: 19px; font-weight: 600; }
+.call-intro { text-align: left; font-size: 19px; line-height: 28px; }
+/* Корейские слова переносим целиком. */
+.bubble, .line, .said, .board-en { word-break: keep-all; }
+.call-list > .rules summary, .call.on .call-list > .rules summary, .screen .rules summary { padding-left: 0; padding-right: 0; }
+.call-list > .rules .rules-list, .screen .rules .rules-list { padding-left: 0; padding-right: 0; }
+.word-list { margin-top: 18px; }
+/* Доска после урока: столбиком, динамик справа, без маркеров. */
+.board:not(.compact) .board-word:has(> .board-emoji) { grid-template-columns: minmax(0, 1fr) 48px; }
+.board:not(.compact) .board-word > .board-emoji { display: none; }
+.board:not(.compact) .board-word:has(> .board-emoji) > * { grid-column: 1; }
+.board:not(.compact) .board-word:has(> .board-emoji) > .board-say { grid-column: 2; }
+.board:not(.compact) .board-word { padding: 6px 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+.board:not(.compact) .board-en { justify-self: start; font-size: 25px; line-height: 32px; color: #000; }
+.board:not(.compact) .board-list { gap: 0; }
+.call-list > .board { padding-left: 0; padding-right: 0; border-bottom: 0; }

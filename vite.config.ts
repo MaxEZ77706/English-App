@@ -154,6 +154,14 @@ export default defineConfig(({ mode }) => ({
       workbox: {
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        // Фото уроков не качаем заранее: сохраняем то, что уже показали.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/lessons/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'lesson-photos', expiration: { maxEntries: 60 } },
+          },
+        ],
       },
     }),
   ],

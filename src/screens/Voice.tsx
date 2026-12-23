@@ -16,6 +16,7 @@ import { lessonSummary, type Summary } from '../lib/summary'
 import { addTopicWords, loadWords, saveWords } from '../lib/storage'
 import { review, warmupWords } from '../lib/srs'
 import { markEnglish } from '../lib/teacher/lang'
+import LessonPhoto from '../components/LessonPhoto'
 import Face from '../components/Face'
 import Said from '../components/Said'
 import BookRules from '../components/BookRules'
@@ -769,38 +770,41 @@ export default function Voice({
   return (
     <div className={`chat call ${running ? 'on' : 'off'}`}>
       <h1 className="sr-only">Урок</h1>
-      <div className="call-top">
-        {topic ? (
-          <span className="call-topic">
-            <span className="call-topic-label">{lesson ? `${lessonLabel(lesson)} · ` : topic.scene ? 'Сценка: ' : 'Тема: '}</span>
-            {lesson ? lesson.ru : topic.ru}
-            {!running && onClearTopic && (
-              <button type="button" className="topic-x" aria-label={lesson ? 'Выйти из урока' : 'Убрать тему'} onClick={onClearTopic}>
-                <Icon name="close" size={18} />
-              </button>
-            )}
-          </span>
-        ) : (
-          <span className="call-topic free">Свободный разговор</span>
-        )}
-        {!running && visible.length > 0 && (
-          <button type="button" className="call-new" onClick={clear}>
-            Новый урок
-          </button>
-        )}
-      </div>
-      <div className="call-stage">
-        <div className="orb" data-phase={phase} aria-hidden="true">
-          <span className="orb-ring r2" />
-          <span className="orb-ring r1" />
-          <span className="orb-core">
-            <Face ref={faceRef} />
-          </span>
+      <div className="call-head">
+        {lesson && <LessonPhoto id={lesson.id} />}
+        <div className="call-top">
+          {topic ? (
+            <span className="call-topic">
+              <span className="call-topic-label">{lesson ? `${lessonLabel(lesson)} · ` : topic.scene ? 'Сценка: ' : 'Тема: '}</span>
+              {lesson ? lesson.ru : topic.ru}
+              {!running && onClearTopic && (
+                <button type="button" className="topic-x" aria-label={lesson ? 'Выйти из урока' : 'Убрать тему'} onClick={onClearTopic}>
+                  <Icon name="close" size={18} />
+                </button>
+              )}
+            </span>
+          ) : (
+            <span className="call-topic free">Свободный разговор</span>
+          )}
+          {!running && visible.length > 0 && (
+            <button type="button" className="call-new" onClick={clear}>
+              Новый урок
+            </button>
+          )}
         </div>
-        <div className="sr-only">{target().teacherRu.nom}</div>
-        <div className="call-status" data-phase={phase} role="status">
-          <span className="call-dot" aria-hidden="true" />
-          {phase === 'thinking' || phase === 'speaking' ? `${target().teacherRu.nom} ${STATUS[phase]}` : STATUS[phase]}
+        <div className="call-stage">
+          <div className="orb" data-phase={phase} aria-hidden="true">
+            <span className="orb-ring r2" />
+            <span className="orb-ring r1" />
+            <span className="orb-core">
+              <Face ref={faceRef} />
+            </span>
+          </div>
+          <div className="sr-only">{target().teacherRu.nom}</div>
+          <div className="call-status" data-phase={phase} role="status">
+            <span className="call-dot" aria-hidden="true" />
+            {phase === 'thinking' || phase === 'speaking' ? `${target().teacherRu.nom} ${STATUS[phase]}` : STATUS[phase]}
+          </div>
         </div>
       </div>
 
