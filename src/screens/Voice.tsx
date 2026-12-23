@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { target } from '../lib/target'
+import { currentTarget, target } from '../lib/target'
 import Reading from '../components/Reading'
 import Icon from '../components/Icon'
 import type { Topic } from '../data/topics'
@@ -26,6 +26,7 @@ import { spokenUpTo } from '../lib/karaoke'
 import { readAloud } from '../lib/readAloud'
 import { micSupported, startMic, type Mic } from '../lib/teacher/mic'
 import { createPlayer, type Player } from '../lib/teacher/player'
+import { expectedTerms } from '../lib/teacher/keyterms'
 import { openScribe, type Scribe, type ScribeHandlers } from '../lib/teacher/scribe'
 import type { Profile, Word } from '../lib/types'
 import { checkPhrase, fetchTts, getSttToken, splitSentences, talk, translateLine, type Turn, type VoiceError } from '../lib/voice'
@@ -425,6 +426,12 @@ export default function Voice({
     }, AFTER_SPEECH_MS + Math.min(latency || 0, 1000))
   }
 
+  // Подсказываем распознаванию, что сейчас, скорее всего, прозвучит: слова из реплики учителя, урока и разминки.
+  function hintWords(said: string) {
+    const words = [...(wordsRef.current?.words ?? []), ...warmRef.current].map((w) => w.word)
+    scribeRef.current?.expect(expectedTerms(said, words, currentTarget()))
+  }
+
   async function answer(text: string | null) {
     const turn = turnRef.current
     const userItem: Item =
@@ -507,6 +514,7 @@ export default function Voice({
       shown = end.text
       patch(botItem.id, { text: shown })
     }
+    hintWords(shown)
     if (showTrRef.current) translate(botItem.id, shown)
     const last = shown.slice(Math.min(spoken, shown.length)).trim()
     if (last) {
@@ -689,6 +697,7 @@ export default function Voice({
     }
 
     // Урок начинает учитель.
+    hintWords('')
     void answer(null)
   }
 

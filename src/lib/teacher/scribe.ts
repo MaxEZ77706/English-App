@@ -31,7 +31,12 @@ export function unsureWords(words: unknown): string[] {
   return out.slice(0, MAX_UNSURE)
 }
 
-export type Scribe = { send(pcm: Int16Array): void; close(): void }
+export type Scribe = {
+  send(pcm: Int16Array): void
+  // Слова, которые ученица, скорее всего, скажет: распознавание выберет их, а не похожие по звуку.
+  expect(terms: string[]): void
+  close(): void
+}
 
 export function scribeUrl(token: string, lang: 'en' | 'ko' = 'en'): string {
   const q = new URLSearchParams({
@@ -99,6 +104,15 @@ export function openScribe(
       }
     } else if (ERROR_TYPE.test(type)) fail(type)
   }
+  let terms: string[] = []
+  let sentTerms = '[]'
+  const sendTerms = () => {
+    const next = JSON.stringify(terms)
+    if (ws.readyState !== WS.OPEN || next === sentTerms) return
+    sentTerms = next
+    ws.send(JSON.stringify({ message_type: 'update_keyterms', keyterms: terms }))
+  }
+  ws.onopen = sendTerms
   ws.onerror = () => fail('connection')
   ws.onclose = () => fail('closed')
   return {
@@ -107,6 +121,10 @@ export function openScribe(
       ws.send(
         JSON.stringify({ message_type: 'input_audio_chunk', audio_base_64: pcmToBase64(pcm), commit: false, sample_rate: 16000 }),
       )
+    },
+    expect(next) {
+      terms = next
+      sendTerms()
     },
     close() {
       closedByUs = true

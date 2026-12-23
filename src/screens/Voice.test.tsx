@@ -21,6 +21,7 @@ type Fake = {
   deps: VoiceDeps
   scribe: () => ScribeHandlers
   said: string[]
+  expected: string[][]
   finishSpeech: () => void
   mic: { muted: boolean; stopped: boolean; sent: number }
   scribeClosed: () => boolean
@@ -33,6 +34,7 @@ function fakes(over: Partial<VoiceDeps> = {}): Fake {
   let doneCb: (() => void) | null = null
   let onErr: (e: unknown) => void = () => {}
   const said: string[] = []
+  const expected: string[][] = []
   const mic = { muted: true, stopped: false, sent: 0 }
   const deps: VoiceDeps = {
     createContext: () => ({ resume: async () => {}, close: async () => {} }) as unknown as AudioContext,
@@ -44,7 +46,7 @@ function fakes(over: Partial<VoiceDeps> = {}): Fake {
       }) as Mic,
     openScribe: (_t, h) => {
       handlers = h
-      return { send: () => { mic.sent++ }, close: () => { closed = true } }
+      return { send: () => { mic.sent++ }, expect: (t: string[]) => { expected.push(t) }, close: () => { closed = true } }
     },
     createPlayer: (_ctx, _f, e) => {
       onErr = e
@@ -62,6 +64,7 @@ function fakes(over: Partial<VoiceDeps> = {}): Fake {
     deps,
     scribe: () => handlers,
     said,
+    expected,
     finishSpeech: () => act(() => { const cb = doneCb; doneCb = null; cb?.() }),
     mic,
     scribeClosed: () => closed,
@@ -140,6 +143,17 @@ test('teacher opens the lesson, then a mixed Russian/English phrase gets a spoke
   const second = talkBodies()[1].messages
   expect(second[0].role).toBe('user')
   expect(second.at(-1)).toEqual({ role: 'user', content: 'I want to buy, как это, пылесос' })
+})
+
+test('recognition is told to expect the word the teacher asked to repeat, before the microphone opens', async () => {
+  talkReplies = [['Отлично! ', 'Повторите: shop.']]
+  stubServer()
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  expect(f.mic.muted).toBe(true)
+  expect(f.expected.at(-1)![0]).toBe('shop')
 })
 
 test('words heard unclearly are shown under the phrase; «Послушать» says the word slowly and listens again', async () => {

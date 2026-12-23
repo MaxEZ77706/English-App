@@ -31,6 +31,7 @@ describe('scribe', () => {
     onmessage: ((e: { data: string }) => void) | null = null
     onerror: (() => void) | null = null
     onclose: (() => void) | null = null
+    onopen: (() => void) | null = null
     url: string
     constructor(url: string) { this.url = url; FakeWS.last = this }
     send(d: string) { this.sent.push(d) }
@@ -59,6 +60,25 @@ describe('scribe', () => {
     const h2 = { onPartial: vi.fn(), onCommitted: vi.fn(), onError: vi.fn() }
     openScribe('t', h2, FakeWS as unknown as typeof WebSocket).close()
     expect(h2.onError).not.toHaveBeenCalled()
+  })
+
+  it('tells the service which words to expect: waits for the connection and does not repeat the same list', () => {
+    const h = { onPartial: vi.fn(), onCommitted: vi.fn(), onError: vi.fn() }
+    const s = openScribe('t', h, FakeWS as unknown as typeof WebSocket)
+    const ws = FakeWS.last
+    s.expect(['shop'])
+    expect(ws.sent).toHaveLength(0)
+    ws.readyState = 1
+    ws.onopen!()
+    expect(JSON.parse(ws.sent[0])).toEqual({ message_type: 'update_keyterms', keyterms: ['shop'] })
+    s.expect(['shop'])
+    expect(ws.sent).toHaveLength(1)
+    s.expect([])
+    expect(JSON.parse(ws.sent[1])).toEqual({ message_type: 'update_keyterms', keyterms: [] })
+    // Отказ принять список — не повод прерывать урок.
+    ws.msg({ message_type: 'keyterms_updated' })
+    ws.msg({ message_type: 'keyterms_update_rejected', reason: 'invalid_keyterm' })
+    expect(h.onError).not.toHaveBeenCalled()
   })
 
   const w = (text: string, logprob: number) => ({ text, type: 'word', logprob })

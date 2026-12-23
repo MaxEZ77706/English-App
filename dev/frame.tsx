@@ -19,7 +19,7 @@ let hear: ScribeHandlers | null = null
 const deps: VoiceDeps = {
   createContext: () => ({ resume: async () => {}, close: async () => {} }) as unknown as AudioContext,
   startMic: async () => ({ onChunk() {}, setMuted() {}, stop() {} }) as never,
-  openScribe: (_t, h) => ((hear = h), { send() {}, close() {} }) as never,
+  openScribe: (_t, h) => ((hear = h), { send() {}, expect() {}, close() {} }) as never,
   createPlayer: () => ({ say() {}, whenDone: (cb: () => void) => void setTimeout(cb, 50), stop() {} }) as never,
   getSttToken: async () => 'test',
   supported: () => true,
