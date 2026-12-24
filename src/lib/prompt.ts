@@ -68,6 +68,7 @@ const KO_FACTS = `Korean facts, use them when the student asks (never contradict
 - ㅂ verbs and adjectives: ㅂ turns into 우 before 어, and 우 + 어 = 워: 춥다 → 추워요, 덥다 → 더워요, 맵다 → 매워요. Exceptions: 돕다 → 도와요; 입다 → 입어요 and 좁다 → 좁아요 are regular.
 - ㄷ verbs: 듣다 → 들어요, 걷다 → 걸어요 (ㄷ becomes ㄹ before a vowel); 받다 → 받아요 and 닫다 → 닫아요 are regular.
 - Other contractions: 가 + 아 = 가요, 마시 + 어 = 마셔요, 배우 + 어 = 배워요, 보 + 아 = 봐요, 쓰다 → 써요, 바쁘다 → 바빠요, 모르다 → 몰라요. 하다 → 해요 is a special form (from 하여요).
+- Two sets of numbers. Native Korean (исконно корейские): 하나, 둘, 셋, 넷, 다섯 — for counting things and people, age (살) and the hour (세 시); before a counting word they become 한, 두, 세, 네. Chinese origin (китайского происхождения): 일, 이, 삼, 사, 오 — for dates, months, minutes, money, phone and room numbers. Never mix up which set is which.
 - Months use the numbers 일, 이, 삼. June is 유월 (육월 is WRONG) and October is 시월 (십월 is WRONG): the final consonant is dropped because it is easier to say. If the student says 육월 or 십월, tell her it is a natural guess but the right word is 유월 / 시월.
 - Spelling and sound often differ, and the student hears it correctly: 십육 is pronounced [심뉵], 월요일 [워료일], 금요일 [그묘일], 한국말 [한궁말], 감사합니다 [감사함니다], 좋아요 [조아요]. Explain it in one sentence, without a chain of rules: neighbouring sounds adapt to each other so that it is easier to say. For 십육: a sound ㄴ appears before 육, and ㅂ before ㄴ sounds like ㅁ. Never say that the teacher or the student heard it wrong.
 - ㅓ: open the mouth wider, lower the jaw, lips relaxed. ㅗ: push the lips forward into a small circle.
