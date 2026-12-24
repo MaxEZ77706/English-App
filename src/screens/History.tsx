@@ -1,3 +1,4 @@
+import { target } from '../lib/target'
 import { useState } from 'react'
 import Reading from '../components/Reading'
 import Icon from '../components/Icon'
@@ -27,7 +28,7 @@ export default function History({ onClose, say = readAloud }: { onClose: () => v
           {open.lines.map((l, i) =>
             l.role === 'assistant' ? (
               <div key={i} className="line teacher">
-                <span lang="en">{l.text}</span>
+                <span lang={target().id}>{l.text}</span>
                 <Reading text={l.text} />
                 <button type="button" className="slow-btn" onClick={() => say(l.text)}>
                   <Icon name="speaker" size={20} />
@@ -40,7 +41,7 @@ export default function History({ onClose, say = readAloud }: { onClose: () => v
                 {l.fixed && (
                   <div className="fix">
                     <div className="fix-label">Лучше сказать</div>
-                    <div className="fix-text" lang="en">
+                    <div className="fix-text" lang={target().id}>
                       {l.fixed}
                     </div>
                     <Reading text={l.fixed} />

@@ -63,7 +63,7 @@ export default function Board({
         {listed.map((w) => (
           <li key={w.word} className={`board-word${current.has(w.word.toLowerCase()) ? ' now' : ''}`}>
             <Picture word={w} />
-            <span className="board-en" lang="en">
+            <span className="board-en" lang={target().id}>
               {w.word}
             </span>
             <Reading text={w.word} className="board-reading" />

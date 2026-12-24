@@ -26,7 +26,9 @@ export function reminderIcs(time: string, now: Date, appUrl: string): string {
     'PRODID:-//english-mom//reminder//RU',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
-    `UID:english-lesson-${stamp(now)}@english-mom`,
+    // Один и тот же номер: новое время заменяет старое напоминание, а не добавляет второе.
+    `UID:daily-lesson-${target().id}@english-mom`,
+    `SEQUENCE:${Math.floor(now.getTime() / 1000)}`,
     `DTSTAMP:${stamp(now)}`,
     `DTSTART:${local(start)}`,
     `DTEND:${local(end)}`,

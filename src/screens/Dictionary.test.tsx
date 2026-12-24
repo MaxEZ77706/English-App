@@ -278,3 +278,20 @@ test('a wrong spoken answer shows what was heard and the right word', async () =
   expect(el.textContent).toContain('Услышала: «butter»')
   expect(el.textContent).toContain('bread')
 })
+
+test('while listening, a second tap on «Сказать вслух» does nothing and the answer stays hidden', async () => {
+  let done: (t: string) => void = () => {}
+  speech.listen.mockClear()
+  speech.listen.mockImplementationOnce(() => new Promise<string>((r) => { done = r }))
+  localStorage.setItem('seeded', 'true')
+  saveWords([{ id: 'b', word: 'bread', translation: 'хлеб', box: 4, due: 0 }])
+  const { el } = mount()
+  click(btn(el, 'Повторить'))
+  await act(async () => btn(el, 'Сказать вслух').click())
+  expect(btn(el, 'Слушаю…').disabled).toBe(true)
+  await act(async () => btn(el, 'Слушаю…').click())
+  expect(speech.listen).toHaveBeenCalledTimes(1)
+  expect(el.textContent).not.toContain('bread')
+  await act(async () => done('bread'))
+  expect(el.textContent).toContain('Верно')
+})

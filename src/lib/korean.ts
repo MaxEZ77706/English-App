@@ -194,9 +194,12 @@ function word(chars: string): string {
   return out
 }
 
+// Слова, которые читаются не по общим правилам: записываем их так, как они звучат.
+const EXCEPTIONS: [string, string][] = [['십육', '심뉵'], ['맛없', '마덦'], ['서울역', '서울력'], ['하철역', '하철력']]
+
 /** Hangul → Russian letters (Kontsevich, by pronunciation). Other characters pass through. */
 export function toCyrillic(text: string): string {
-  return text.replace(/[\uAC00-\uD7A3]+/g, (run) => word(run))
+  return text.replace(/[\uAC00-\uD7A3]+/g, (run) => word(EXCEPTIONS.reduce((r, [from, to]) => r.replaceAll(from, to), run)))
 }
 
 /** Reading line for under a Korean phrase: '' if there is no Hangul. */

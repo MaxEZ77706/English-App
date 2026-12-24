@@ -152,3 +152,9 @@ describe('readingOf', () => {
     expect(readingOf('커피 (coffee) 주세요')).toBe('кхопхи чусеё')
   })
 })
+
+it('reads words with irregular pronunciation the way they sound', () => {
+  expect(toCyrillic('십육')).toBe('симнюк')
+  expect(toCyrillic('맛없어요')).toBe('мадопсоё')
+  expect(toCyrillic('서울역')).toBe('соуллёк')
+})

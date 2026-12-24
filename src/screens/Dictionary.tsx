@@ -107,14 +107,14 @@ function MistakeReview({ queue, onDone, say }: { queue: Mistake[]; onDone: () =>
       </div>
       <div className="flash">
         <div className="flash-hint">Как сказать правильно?</div>
-        <div className="flash-said" lang="en">
+        <div className="flash-said" lang={target().id}>
           <del>{m.said}</del>
         </div>
         <Reading text={m.said} />
         <div className="flash-line" />
         {revealed ? (
           <>
-            <div className="flash-word" lang="en">
+            <div className="flash-word" lang={target().id}>
               {m.fixed}
             </div>
             <Reading text={m.fixed} />
@@ -173,6 +173,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
   const [formError, setFormError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [session, setSession] = useState<Session | null>(null)
+  const [hearing, setHearing] = useState(false) // идёт «Сказать вслух»: второе нажатие не должно открыть ответ
   const [picked, setPicked] = useState<string | null>(null) // null — «Все»
   const [mistakes, setMistakes] = useState(loadMistakes)
   const [mQueue, setMQueue] = useState<Mistake[] | null>(null)
@@ -270,12 +271,15 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
   }
 
   async function speakAnswer(card: Word) {
+    if (hearing) return
+    setHearing(true)
     let text = ''
     try {
       text = await listen()
     } catch {
       text = ''
     }
+    setHearing(false)
     setSession((s) => {
       if (!s || s.queue[s.index]?.id !== card.id) return s
       const w = norm(card.word)
@@ -335,9 +339,9 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
           <div className="flash">
             <div className="flash-word">{card.translation}</div>
             {!session.revealed && canListen() && (
-              <button type="button" className="listen" onClick={() => void speakAnswer(card)}>
+              <button type="button" className="listen" disabled={hearing} onClick={() => void speakAnswer(card)}>
                 <Icon name="mic" size={22} />
-                Сказать вслух
+                {hearing ? 'Слушаю…' : 'Сказать вслух'}
               </button>
             )}
             <div className="flash-line" />
@@ -348,7 +352,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
             )}
             {session.revealed ? (
               <>
-                <div className="flash-tr" lang="en">
+                <div className="flash-tr" lang={target().id}>
                   {card.word}
                 </div>
                 <Reading text={card.word} />
@@ -363,7 +367,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
           </div>
         ) : (
           <div className="flash">
-            <div className="flash-word" lang="en">
+            <div className="flash-word" lang={target().id}>
               {card.word}
             </div>
             <Reading text={card.word} />
@@ -461,7 +465,7 @@ export default function Dictionary({ profile, active }: { profile: Profile; acti
         {shown.map((w) => (
           <li key={w.id} className="word-row">
             <div className="word-main">
-              <div className="word-en" lang="en">
+              <div className="word-en" lang={target().id}>
                 {w.word}
                 <Reading text={w.word} />
               </div>

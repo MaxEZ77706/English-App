@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createPlayer } from './player'
+import { createPlayer, pieces } from './player'
 import { openScribe, pcmToBase64, scribeUrl } from './scribe'
 
 describe('scribe', () => {
@@ -102,6 +102,18 @@ describe('scribe', () => {
     ws.msg({ message_type: 'committed_transcript', text: 'I bought bread. купила' })
     expect(h.onCommitted).toHaveBeenCalledTimes(2)
     expect(h.onUnsure).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('pieces', () => {
+  it('splits long text by sentences so nothing is cut off, and leaves short text alone', () => {
+    expect(pieces('Hi. How are you?')).toEqual(['Hi. How are you?'])
+    const long = Array.from({ length: 30 }, (_, i) => `This is sentence number ${i}.`).join(' ')
+    const out = pieces(long)
+    expect(out.every((p) => p.length <= 390 && p.endsWith('.'))).toBe(true)
+    expect(out.join(' ')).toBe(long)
+    const noStops = 'word '.repeat(200).trim()
+    expect(pieces(noStops).join(' ')).toBe(noStops)
   })
 })
 

@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:teacher": "vitest run -c vitest.teacher.config.ts",
+    "test:voice": "vitest run -c vitest.voice.config.ts",
     "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {

@@ -14,7 +14,7 @@ export function lessonSummary(items: Line[], words: number): Summary | null {
   const last = fixed.at(-1)
   return {
     phrases: eng.length,
-    clean: eng.length - fixed.length,
+    clean: eng.filter((it) => it.correction === null).length, // ещё не проверенную фразу безошибочной не считаем
     words,
     main: last?.correction ? { said: last.text, ...last.correction } : null,
   }

@@ -912,3 +912,77 @@ test('during a lesson with many words the board shows only the last two, and all
   click(el, 'Свернуть')
   expect(shown()).toHaveLength(2)
 })
+
+test('a scene after another conversation starts from its beginning and keeps the previous talk in history', async () => {
+  localStorage.clear()
+  talkReplies = [['Hello!'], ['Good!'], ['Welcome to the cafe!']]
+  stubServer()
+  const f = fakes()
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const root = createRoot(el)
+  act(() => root.render(<Voice profile={profile} deps={f.deps} />))
+  click(el, 'Начать урок')
+  await flush()
+  f.finishSpeech()
+  await wait(350)
+  act(() => f.scribe().onCommitted('I am fine'))
+  await flush()
+  click(el, 'Закончить')
+  act(() => root.render(<Voice profile={profile} deps={f.deps} topic={SCENES[0]} />))
+  click(el, 'Начать урок')
+  await flush()
+  const opener = talkBodies().at(-1)!.messages
+  expect(opener).toHaveLength(1)
+  expect(opener[0].content).toContain('The student has chosen a role-play')
+  expect(el.textContent).not.toContain('I am fine')
+  const h = JSON.parse(localStorage.getItem('history')!) as { title: string }[]
+  expect(h.map((x) => x.title)).toEqual(['Свободный разговор'])
+})
+
+test('a correction that arrives after «Закончить» gets into the summary and the history', async () => {
+  localStorage.clear()
+  talkReplies = [['Hello!'], ['Good!']]
+  stubServer()
+  const base = globalThis.fetch
+  let release = () => {}
+  const gate = new Promise<void>((r) => { release = r })
+  vi.stubGlobal('fetch', vi.fn(async (...a: Parameters<typeof fetch>) => {
+    if (!String(a[0]).includes('/api/check')) return base(...a)
+    await gate
+    return new Response(JSON.stringify({ raw: JSON.stringify({ correction: { fixed: 'I like coffee', explanation: 'I — like' } }) }))
+  }))
+  const f = fakes()
+  const el = mountVoice(f.deps)
+  click(el, 'Начать урок')
+  await flush()
+  f.finishSpeech()
+  await wait(350)
+  act(() => f.scribe().onCommitted('I likes coffee'))
+  await flush()
+  click(el, 'Закончить')
+  expect(el.querySelector('.lesson-summary')!.textContent).not.toContain('Ошибок не было')
+  release()
+  await flush()
+  expect(el.querySelector('.lesson-summary')!.textContent).toContain('I like coffee')
+  expect(localStorage.getItem('history')).toContain('"fixed":"I like coffee"')
+})
+
+test('a lesson warm-up never asks for starter words that were not taught', async () => {
+  localStorage.clear()
+  localStorage.setItem('words', JSON.stringify([
+    { id: '1', word: 'house', translation: 'дом', box: 1, due: 0 },
+    { id: '2', word: 'milk', translation: 'молоко', box: 1, due: 1, topic: 'Еда' },
+  ]))
+  stubServer()
+  const f = fakes({ topicWords: vi.fn().mockResolvedValue([]) })
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const l = LESSONS[1]
+  act(() => createRoot(el).render(<Voice profile={profile} deps={f.deps} lesson={l} />))
+  click(el, 'Начать урок')
+  await flush()
+  const opener = talkBodies()[0].messages[0].content
+  expect(opener).toContain('milk')
+  expect(opener).not.toContain('house')
+})

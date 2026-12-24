@@ -63,6 +63,18 @@ describe('backup', () => {
     expect(JSON.parse(localStorage.getItem('profile')!)).toEqual({ age: 70, level: 'A1' })
   })
 
+  it('keeps the text size: in the copy, and on the phone when an old copy lacks it', () => {
+    localStorage.setItem('profile', JSON.stringify({ age: 64, level: 'A2' }))
+    const old = makeBackup()
+    localStorage.setItem('textSize', 'xlarge')
+    const text = makeBackup()
+    localStorage.setItem('textSize', 'normal')
+    expect(restoreBackup(text).ok).toBe(true)
+    expect(localStorage.getItem('textSize')).toBe('xlarge')
+    expect(restoreBackup(old).ok).toBe(true)
+    expect(localStorage.getItem('textSize')).toBe('xlarge')
+  })
+
   it('names the file by date', () => {
     expect(backupFileName(new Date('2026-12-18T10:00:00Z'))).toBe('english-progress-2026-12-18.json')
   })

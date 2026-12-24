@@ -206,3 +206,17 @@ test('«Спросить о правиле» starts a chat about that rule, and 
   await flush()
   expect(fetchMock).toHaveBeenCalledTimes(2)
 })
+
+test('a question about a rule asks before deleting the current chat', () => {
+  localStorage.setItem('chat', JSON.stringify([{ role: 'user', text: 'Hi there' }]))
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  vi.stubGlobal('confirm', vi.fn(() => false))
+  const el = document.createElement('div')
+  document.body.appendChild(el)
+  const rule = { form: '아/어요', ru: 'правило', example: '가요', exampleRu: 'иду' }
+  act(() => createRoot(el).render(<Chat profile={profile} ask={{ id: 1, rule }} />))
+  expect(confirm).toHaveBeenCalledTimes(1)
+  expect(fetchMock).not.toHaveBeenCalled()
+  expect(loadChat().map((m) => m.text)).toEqual(['Hi there'])
+})

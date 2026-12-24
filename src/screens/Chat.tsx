@@ -130,6 +130,7 @@ export default function Chat({
   useEffect(() => {
     if (!ask || ask.id === askedRef.current) return
     askedRef.current = ask.id
+    if (msgs.some((m) => !m.hidden) && !confirm('Начать разговор о правиле? Текущая переписка будет удалена.')) return
     genRef.current++
     const opener: ChatMsg = { role: 'user', text: chatRule(ask.rule), hidden: true, topic: `правило ${ask.rule.form}`, rule: true }
     update([opener])
@@ -235,7 +236,7 @@ export default function Chat({
               {m.correction && (
                 <div className="fix">
                   <div className="fix-label">Лучше сказать</div>
-                  <div className="fix-text" lang="en">
+                  <div className="fix-text" lang={target().id}>
                     {m.correction.fixed}
                   </div>
                   <Reading text={m.correction.fixed} />

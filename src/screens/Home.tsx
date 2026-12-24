@@ -54,10 +54,19 @@ export default function Home({
 
   useEffect(() => {
     if (!active) return
-    setActivity(loadActivity())
-    setProgress(loadProgress())
-    setWords(loadWords())
-    setNow(new Date())
+    const refresh = () => {
+      setActivity(loadActivity())
+      setProgress(loadProgress())
+      setWords(loadWords())
+      setNow(new Date())
+    }
+    refresh()
+    // Телефон «проснулся» утром: приложение то же, а день уже другой.
+    const onVis = () => {
+      if (!document.hidden) refresh()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
   }, [active])
   const wd = wordOfDay(words, now)
 
@@ -236,7 +245,7 @@ export default function Home({
           <div className="word-day-body">
             {(wd.photo || wd.emoji) && <Picture key={wd.id} word={wd} />}
             <div className="word-day-text">
-              <span className="word-day-word" lang="en">
+              <span className="word-day-word" lang={target().id}>
                 {wd.word}
               </span>
               <Reading text={wd.word} />

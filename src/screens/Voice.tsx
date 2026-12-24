@@ -44,6 +44,8 @@ type Phase = 'idle' | 'connecting' | 'listening' | 'thinking' | 'speaking'
 
 const SILENCE_MS = SILENCE_SECONDS * 1000
 const SESSION_MS = LESSON_MINUTES * 60_000
+// Слова из уроков и тем или уже вспомненные; слова, с которыми словарь появился у новой ученицы, ещё не учили.
+const taught = (w: Word) => !!w.topic || w.box > 1
 const AFTER_SPEECH_MS = 300
 const MIN_LESSON_SECONDS = 5 * 60 // урок без метки засчитывается, только если шёл хотя бы столько
 const MOOD_MS = 4000
@@ -152,6 +154,8 @@ export default function Voice({
   const [summary, setSummary] = useState<Summary | null>(null)
   const [showHistory, setShowHistory] = useState(false)
   const convIdRef = useRef(crypto.randomUUID()) // один разговор — одна запись в истории
+  const convForRef = useRef<string | null>(null) // о чём разговор на экране: id темы, урока или сценки, '' — свободный
+  const publishRef = useRef<(() => void) | null>(null) // пересчитать итог и запись, если проверка фразы пришла после «Закончить»
   const beginner = profile.level === 'A1' || profile.level === 'A2'
   const [showTr, setShowTr] = useState(beginner)
   const [tr, setTr] = useState<Record<number, string>>({})
@@ -348,16 +352,22 @@ export default function Voice({
       dropEmptyBot()
       const words = wordsRef.current?.words ?? []
       const texts = itemsRef.current.filter((it) => it.role === 'assistant').map((it) => it.text)
-      setSummary(lessonSummary(itemsRef.current, words.length ? heardWords(words, texts).size : 0))
-      const lines = itemsRef.current
-        .filter((it) => !it.hidden && it.text.trim())
-        .map((it) => (it.correction ? { role: it.role, text: it.text, fixed: it.correction.fixed } : { role: it.role, text: it.text }))
-      if (lines.some((x) => x.role === 'user')) {
-        const tp = topicRef.current
-        const lp = lessonRef.current
-        const title = lp ? `${lessonLabel(lp)}: ${lp.ru}` : tp?.scene ? `Сценка: ${tp.ru}` : tp ? `Тема: ${tp.ru}` : 'Свободный разговор'
-        saveLesson({ id: convIdRef.current, at: Date.now(), title, lines })
+      const heard = words.length ? heardWords(words, texts).size : 0
+      const tp = topicRef.current
+      const lp = lessonRef.current
+      const title = lp ? `${lessonLabel(lp)}: ${lp.ru}` : tp?.scene ? `Сценка: ${tp.ru}` : tp ? `Тема: ${tp.ru}` : 'Свободный разговор'
+      const id = convIdRef.current
+      const at = Date.now()
+      const publish = () => {
+        if (runningRef.current || convIdRef.current !== id) return
+        setSummary(lessonSummary(itemsRef.current, heard))
+        const lines = itemsRef.current
+          .filter((it) => !it.hidden && it.text.trim())
+          .map((it) => (it.correction ? { role: it.role, text: it.text, fixed: it.correction.fixed } : { role: it.role, text: it.text }))
+        if (lines.some((x) => x.role === 'user')) saveLesson({ id, at, title, lines })
       }
+      publishRef.current = publish
+      publish()
       const secs = startedAtRef.current > 0 ? (Date.now() - startedAtRef.current) / 1000 : 0
       if (secs > 0) addPractice(secs)
       const l = lessonRef.current
@@ -463,8 +473,12 @@ export default function Voice({
         (c) => {
           patch(userItem.id, { correction: c })
           if (c) addMistake(text, c.fixed, c.explanation)
+          publishRef.current?.()
         },
-        () => patch(userItem.id, { correction: null }),
+        () => {
+          patch(userItem.id, { correction: null })
+          publishRef.current?.()
+        },
       )
     }
 
@@ -548,6 +562,11 @@ export default function Voice({
     // Слова берём заново для нового урока или новой темы; при продолжении той же темы их не повторяем.
     const t = topicRef.current
     const l = lessonRef.current
+    publishRef.current = null
+    // Выбрали другую тему, урок или сценку: прошлый разговор уже в истории, этот начинается с чистого листа.
+    const about = t?.id ?? ''
+    if (convForRef.current !== about && itemsRef.current.length > 0) resetConversation()
+    convForRef.current = about
     // Пройденный урок, начатый снова, идёт с начала; новый урок — с чистого разговора.
     const again = !!l && recordedRef.current
     const fresh = !!t && (again || itemsRef.current.length === 0 || wordsRef.current?.topicId !== t.id)
@@ -562,7 +581,7 @@ export default function Voice({
     // На своей теме спрашиваем только слова этой темы (на новой теме разминки нет), в программе — слова прошлых уроков.
     if (fresh && !l?.review && !t?.scene) {
       const all = loadWords()
-      warmRef.current = warmupWords(l ? all : all.filter((w) => w.topic === t?.ru), Date.now())
+      warmRef.current = warmupWords(l ? all.filter(taught) : all.filter((w) => w.topic === t?.ru), Date.now())
       recalledRef.current = new Set()
     }
     if (!t || t.scene) warmRef.current = []
@@ -854,7 +873,7 @@ export default function Voice({
               {it.correction && (
                 <div className="fix">
                   <div className="fix-label">{allRussian(it.text) ? `${target().ruIn[0].toUpperCase()}${target().ruIn.slice(1)}` : 'Лучше сказать'}</div>
-                  <div className="fix-text" lang="en">
+                  <div className="fix-text" lang={target().id}>
                     {it.correction.fixed}
                   </div>
                   <Reading text={it.correction.fixed} />
@@ -865,7 +884,7 @@ export default function Voice({
                 <div className="unsure">
                   <div className="unsure-label">Не совсем расслышала. Послушайте и скажите ещё раз чётко:</div>
                   {running && phase === 'listening' && (
-                    <div className="unsure-words" lang="en">
+                    <div className="unsure-words" lang={target().id}>
                       {it.unsure.map((w) => (
                         <button key={w} type="button" className="slow-btn" onClick={() => repeatSlow(w)}>
                           <Icon name="speaker" size={20} />
@@ -915,7 +934,7 @@ export default function Voice({
                   <div className="sum-said">
                     <del>{summary.main.said}</del>
                   </div>
-                  <div className="fix-text" lang="en">
+                  <div className="fix-text" lang={target().id}>
                     {summary.main.fixed}
                   </div>
                   <Reading text={summary.main.fixed} />
@@ -924,7 +943,7 @@ export default function Voice({
                 <p className="hint">Исправленные фразы сохранены в словаре, в разделе «Мои ошибки».</p>
               </>
             ) : (
-              summary.phrases > 0 && <p>Ошибок не было. Отлично.</p>
+              summary.phrases > 0 && summary.clean === summary.phrases && <p>Ошибок не было. Отлично.</p>
             )}
           </section>
         )}

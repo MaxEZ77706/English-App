@@ -224,7 +224,7 @@ legend { font-weight: 500; padding: 0; margin-bottom: 8px; }
 .topic-words-label { display: block; font-size: 16px; color: var(--muted); margin-bottom: 6px; }
 .topic-words ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .topic-words li { padding: 6px 12px; font-size: 17px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
-.topic-words li [lang="en"] { font-weight: 600; color: var(--en); }
+.topic-words li [lang] { font-weight: 600; color: var(--en); }
 .tw-ru { color: var(--muted); }
 .board { margin: 4px 20px 8px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
 .board-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; color: var(--muted); margin-bottom: 8px; }

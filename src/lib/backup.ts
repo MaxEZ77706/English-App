@@ -10,6 +10,9 @@ const LEVELS = ['A1', 'A2', 'B1', 'B2']
 // Корейский хранится под теми же ключами с «:ko»; в копию попадают оба языка и выбранный язык.
 const ALL_KEYS: string[] = [...BACKUP_KEYS, ...BACKUP_KEYS.map((k) => keyFor(k, 'ko')).filter((k) => k.endsWith(':ko')), 'target']
 
+// Размер текста хранится простой строкой, а не JSON.
+const RAW = 'textSize'
+
 export type RestoreResult = { ok: true } | { ok: false; error: string }
 
 export function makeBackup(now: Date = new Date()): string {
@@ -17,6 +20,10 @@ export function makeBackup(now: Date = new Date()): string {
   for (const k of ALL_KEYS) {
     const raw = localStorage.getItem(k)
     if (raw === null) continue
+    if (k === RAW) {
+      data[k] = raw
+      continue
+    }
     try {
       data[k] = JSON.parse(raw)
     } catch {
@@ -74,7 +81,10 @@ export function restoreBackup(text: string): RestoreResult {
   const old = new Map(ALL_KEYS.map((k) => [k, localStorage.getItem(k)]))
   try {
     for (const k of ALL_KEYS) {
-      if (k in data) localStorage.setItem(k, JSON.stringify(data[k]))
+      // В старых копиях размера текста нет: оставляем тот, что выбран на телефоне.
+      if (k === RAW) {
+        if (typeof data[k] === 'string') localStorage.setItem(k, data[k])
+      } else if (k in data) localStorage.setItem(k, JSON.stringify(data[k]))
       else localStorage.removeItem(k)
     }
     return { ok: true }

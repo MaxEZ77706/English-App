@@ -14,6 +14,27 @@ export type Player = {
   now?(): { text: string; frac: number } | null
 }
 
+// Озвучка принимает до 400 знаков за раз: длинный текст делим по предложениям, а слишком длинное предложение — по словам.
+const MAX_PIECE = 390
+export function pieces(text: string): string[] {
+  if (text.length <= MAX_PIECE) return [text]
+  const out: string[] = []
+  let cur = ''
+  const add = (part: string) => {
+    if (cur && cur.length + 1 + part.length > MAX_PIECE) {
+      out.push(cur)
+      cur = ''
+    }
+    cur = cur ? `${cur} ${part}` : part
+  }
+  for (const s of text.split(/(?<=[.!?…])\s+/)) {
+    if (s.length <= MAX_PIECE) add(s)
+    else s.split(/\s+/).forEach(add)
+  }
+  if (cur) out.push(cur)
+  return out
+}
+
 export function createPlayer(
   ctx: AudioContext,
   fetchAudio: (text: string, signal: AbortSignal, lang: Lang, slow?: boolean) => Promise<ArrayBuffer>,
@@ -79,7 +100,7 @@ export function createPlayer(
     say(text, opts) {
       const my = epoch
       // Русские и английские куски озвучиваются отдельно, каждый на своём языке. «...» без букв пропускаем.
-      for (const seg of splitByLanguage(text)) {
+      for (const seg of splitByLanguage(text).flatMap((s) => pieces(s.text).map((t) => ({ ...s, text: t })))) {
         const ctrl = new AbortController()
         ctrls.push(ctrl)
         queue.push({

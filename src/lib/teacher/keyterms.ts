@@ -8,7 +8,7 @@ const MAX_LENGTH = 50
 const MAX_WORDS = 8
 
 // Слова самой просьбы: ученица их не повторяет.
-const REQUEST = /^(say|repeat|please|listen|great|good|well done|try|try again|now)$/i
+const REQUEST = /^((now )?say( it)?|repeat|please|listen|great|good|well done|try|try again|now)$/i
 
 function clean(s: string): string {
   return s

@@ -1,3 +1,4 @@
+import { target } from '../lib/target'
 import type { TopicWord } from '../lib/prompt'
 import Reading from './Reading'
 
@@ -10,7 +11,7 @@ export default function TopicWords({ words }: { words: TopicWord[] }) {
       <ul>
         {words.map((w) => (
           <li key={w.word}>
-            <span lang="en">{w.word}</span> <Reading text={w.word} /> <span className="tw-ru">{w.translation}</span>
+            <span lang={target().id}>{w.word}</span> <Reading text={w.word} /> <span className="tw-ru">{w.translation}</span>
           </li>
         ))}
       </ul>

@@ -24,3 +24,8 @@ test('the summary counts English phrases, clean ones, and picks one correction t
 test('no summary when the student said nothing', () => {
   expect(lessonSummary([{ role: 'assistant', text: 'Hi!' }], 0)).toBeNull()
 })
+
+test('a phrase that has not been checked yet is not called clean', () => {
+  const s = lessonSummary([{ role: 'user', text: 'I has a cat' }, { role: 'user', text: 'I like tea', correction: null }], 0)
+  expect(s).toMatchObject({ phrases: 2, clean: 1 })
+})

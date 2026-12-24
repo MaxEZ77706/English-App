@@ -176,3 +176,17 @@ test('English has no textbook section', () => {
   act(() => createRoot(el).render(<Home active onTalk={vi.fn()} />))
   expect(el.querySelector('section.book')).toBeNull()
 })
+
+test('the home screen moves to the new day when the phone wakes up', () => {
+  vi.useFakeTimers()
+  try {
+    vi.setSystemTime(new Date(2026, 11, 18, 21, 0))
+    const { el } = mount()
+    expect(el.textContent).toContain('Добрый вечер')
+    vi.setSystemTime(new Date(2026, 11, 19, 8, 0))
+    act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(el.textContent).toContain('Доброе утро')
+  } finally {
+    vi.useRealTimers()
+  }
+})
